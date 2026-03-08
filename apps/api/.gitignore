@@ -1,0 +1,41 @@
+# === Binary / Build ===
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+
+# === Vendor (if not committed) ===
+vendor/
+
+# === Go workspace ===
+go.work
+go.work.sum
+
+# === Environment ===
+.env
+.env.*
+!.env.example
+
+# === Coverage ===
+coverage.out
+coverage.html
+*.coverprofile
+
+# === IDE ===
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === Logs ===
+*.log
+
+# === Misc ===
+tmp/

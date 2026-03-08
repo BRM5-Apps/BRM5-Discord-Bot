@@ -1,0 +1,4 @@
+# Docker Compose - Development overrides (hot reload, etc.)
+version: "3.9"
+
+services: {}
