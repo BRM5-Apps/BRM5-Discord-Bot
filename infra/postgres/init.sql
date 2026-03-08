@@ -1,6 +1,6 @@
 -- ============================================================
 -- PL5 Database Schema for PostgreSQL
--- Generated from ERD definition
+-- Generated from ERD definition (updated with split PL5 tables)
 -- ============================================================
 
 -- Enable UUID generation
@@ -282,14 +282,6 @@ CREATE TABLE "EmbedTemplate"
 );
 
 COMMENT ON TABLE "EmbedTemplate" IS 'Reusable embed templates per faction/hub';
-COMMENT ON COLUMN "EmbedTemplate".id IS 'Primary key';
-COMMENT ON COLUMN "EmbedTemplate"."factionId" IS 'FK to Faction (null if hub template)';
-COMMENT ON COLUMN "EmbedTemplate"."factionHubId" IS 'FK to FactionHub (null if faction template)';
-COMMENT ON COLUMN "EmbedTemplate".name IS 'Template name for easy identification';
-COMMENT ON COLUMN "EmbedTemplate".content IS 'Full embed content as JSON (title, description, fields, color, images, etc.)';
-COMMENT ON COLUMN "EmbedTemplate"."createdBy" IS 'FK to User who created this template';
-COMMENT ON COLUMN "EmbedTemplate"."createdAt" IS 'Record creation timestamp';
-COMMENT ON COLUMN "EmbedTemplate"."updatedAt" IS 'Record last update timestamp';
 
 -- -----------------------------------------------------------
 
@@ -307,14 +299,6 @@ CREATE TABLE "TextTemplate"
 );
 
 COMMENT ON TABLE "TextTemplate" IS 'Reusable plain text message templates per faction/hub';
-COMMENT ON COLUMN "TextTemplate".id IS 'Primary key';
-COMMENT ON COLUMN "TextTemplate"."factionId" IS 'FK to Faction (null if hub template)';
-COMMENT ON COLUMN "TextTemplate"."factionHubId" IS 'FK to FactionHub (null if faction template)';
-COMMENT ON COLUMN "TextTemplate".name IS 'Template name for easy identification';
-COMMENT ON COLUMN "TextTemplate".content IS 'Plain text message content';
-COMMENT ON COLUMN "TextTemplate"."createdBy" IS 'FK to User who created this template';
-COMMENT ON COLUMN "TextTemplate"."createdAt" IS 'Record creation timestamp';
-COMMENT ON COLUMN "TextTemplate"."updatedAt" IS 'Record last update timestamp';
 
 -- -----------------------------------------------------------
 
@@ -332,14 +316,6 @@ CREATE TABLE "ContainerTemplate"
 );
 
 COMMENT ON TABLE "ContainerTemplate" IS 'Reusable Discord Components V2 container templates per faction/hub';
-COMMENT ON COLUMN "ContainerTemplate".id IS 'Primary key';
-COMMENT ON COLUMN "ContainerTemplate"."factionId" IS 'FK to Faction (null if hub template)';
-COMMENT ON COLUMN "ContainerTemplate"."factionHubId" IS 'FK to FactionHub (null if faction template)';
-COMMENT ON COLUMN "ContainerTemplate".name IS 'Template name for easy identification';
-COMMENT ON COLUMN "ContainerTemplate".content IS 'Container component structure as JSON';
-COMMENT ON COLUMN "ContainerTemplate"."createdBy" IS 'FK to User who created this template';
-COMMENT ON COLUMN "ContainerTemplate"."createdAt" IS 'Record creation timestamp';
-COMMENT ON COLUMN "ContainerTemplate"."updatedAt" IS 'Record last update timestamp';
 
 -- -----------------------------------------------------------
 
@@ -356,13 +332,6 @@ CREATE TABLE "EventType"
 );
 
 COMMENT ON TABLE "EventType" IS 'Configurable event types per faction/hub (e.g. Training, Patrol, Rally)';
-COMMENT ON COLUMN "EventType".id IS 'Primary key';
-COMMENT ON COLUMN "EventType"."factionId" IS 'FK to Faction (null if hub type)';
-COMMENT ON COLUMN "EventType"."factionHubId" IS 'FK to FactionHub (null if faction type)';
-COMMENT ON COLUMN "EventType".name IS 'Event type name';
-COMMENT ON COLUMN "EventType".description IS 'Description of this event type';
-COMMENT ON COLUMN "EventType"."defaultPoints" IS 'Default points awarded for attending this type';
-COMMENT ON COLUMN "EventType"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
 
@@ -389,23 +358,6 @@ CREATE TABLE "Event"
 );
 
 COMMENT ON TABLE "Event" IS 'Scheduled events for factions and hubs';
-COMMENT ON COLUMN "Event".id IS 'Primary key';
-COMMENT ON COLUMN "Event"."factionId" IS 'FK to Faction (null if hub event)';
-COMMENT ON COLUMN "Event"."factionHubId" IS 'FK to FactionHub (null if faction event)';
-COMMENT ON COLUMN "Event"."eventTypeId" IS 'FK to EventType (nullable)';
-COMMENT ON COLUMN "Event".title IS 'Event title';
-COMMENT ON COLUMN "Event".description IS 'Event description';
-COMMENT ON COLUMN "Event"."scheduledStart" IS 'When the event is scheduled to begin';
-COMMENT ON COLUMN "Event"."scheduledEnd" IS 'When the event is scheduled to end';
-COMMENT ON COLUMN "Event"."hostUserId" IS 'FK to User who is hosting';
-COMMENT ON COLUMN "Event"."channelId" IS 'Discord channel ID where event is posted';
-COMMENT ON COLUMN "Event"."vcChannelId" IS 'Discord VC channel ID for the event';
-COMMENT ON COLUMN "Event"."messageId" IS 'Discord message ID of the event post';
-COMMENT ON COLUMN "Event"."threadId" IS 'Discord thread ID if auto-threading enabled';
-COMMENT ON COLUMN "Event"."googleCalendarId" IS 'Google Calendar event ID for sync';
-COMMENT ON COLUMN "Event".status IS 'Event status: scheduled, active, completed, cancelled';
-COMMENT ON COLUMN "Event"."createdAt" IS 'Record creation timestamp';
-COMMENT ON COLUMN "Event"."updatedAt" IS 'Record last update timestamp';
 
 -- -----------------------------------------------------------
 
@@ -426,17 +378,6 @@ CREATE TABLE "EventButton"
 );
 
 COMMENT ON TABLE "EventButton" IS 'Configurable RSVP buttons per faction/hub';
-COMMENT ON COLUMN "EventButton".id IS 'Primary key';
-COMMENT ON COLUMN "EventButton"."factionId" IS 'FK to Faction (null if hub buttons)';
-COMMENT ON COLUMN "EventButton"."factionHubId" IS 'FK to FactionHub (null if faction buttons)';
-COMMENT ON COLUMN "EventButton".label IS 'Button label text (e.g. Coming, Not Coming)';
-COMMENT ON COLUMN "EventButton".emoji IS 'Optional emoji for the button';
-COMMENT ON COLUMN "EventButton".style IS 'Discord button style: primary, secondary, success, danger';
-COMMENT ON COLUMN "EventButton"."maxSlots" IS 'Max number of people who can select this (null=unlimited)';
-COMMENT ON COLUMN "EventButton"."requiredRankId" IS 'FK to Rank required to use this button (null=anyone)';
-COMMENT ON COLUMN "EventButton"."isDefault" IS 'Whether this is a default button or custom (premium)';
-COMMENT ON COLUMN "EventButton"."sortOrder" IS 'Display order of the button';
-COMMENT ON COLUMN "EventButton"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
 
@@ -452,12 +393,6 @@ CREATE TABLE "EventRSVP"
 );
 
 COMMENT ON TABLE "EventRSVP" IS 'Tracks user responses to event polls';
-COMMENT ON COLUMN "EventRSVP".id IS 'Primary key';
-COMMENT ON COLUMN "EventRSVP"."eventId" IS 'FK to Event';
-COMMENT ON COLUMN "EventRSVP"."userId" IS 'FK to User who responded';
-COMMENT ON COLUMN "EventRSVP"."eventButtonId" IS 'FK to EventButton they selected';
-COMMENT ON COLUMN "EventRSVP"."respondedAt" IS 'When the user responded';
-COMMENT ON COLUMN "EventRSVP"."updatedAt" IS 'Last time they changed their response';
 
 -- -----------------------------------------------------------
 
@@ -477,16 +412,6 @@ CREATE TABLE "EventLog"
 );
 
 COMMENT ON TABLE "EventLog" IS 'Created when /log or /end-event is run';
-COMMENT ON COLUMN "EventLog".id IS 'Primary key';
-COMMENT ON COLUMN "EventLog"."eventId" IS 'FK to Event (null if ad-hoc log)';
-COMMENT ON COLUMN "EventLog"."factionId" IS 'FK to Faction';
-COMMENT ON COLUMN "EventLog"."factionHubId" IS 'FK to FactionHub (for hub events forwarded to factions)';
-COMMENT ON COLUMN "EventLog"."loggedBy" IS 'FK to User who ran /log or /end-event';
-COMMENT ON COLUMN "EventLog"."vcChannelId" IS 'Discord VC channel ID that was logged';
-COMMENT ON COLUMN "EventLog"."eventStartedAt" IS 'When the event actually started';
-COMMENT ON COLUMN "EventLog"."eventEndedAt" IS 'When the command was run (event end)';
-COMMENT ON COLUMN "EventLog"."thresholdPercent" IS 'Attendance threshold used for this log';
-COMMENT ON COLUMN "EventLog"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
 
@@ -505,15 +430,6 @@ CREATE TABLE "EventAttendance"
 );
 
 COMMENT ON TABLE "EventAttendance" IS 'Per-user attendance for a logged event';
-COMMENT ON COLUMN "EventAttendance".id IS 'Primary key';
-COMMENT ON COLUMN "EventAttendance"."eventLogId" IS 'FK to EventLog';
-COMMENT ON COLUMN "EventAttendance"."userId" IS 'FK to User';
-COMMENT ON COLUMN "EventAttendance"."joinedVcAt" IS 'When user joined the VC';
-COMMENT ON COLUMN "EventAttendance"."leftVcAt" IS 'When user left the VC';
-COMMENT ON COLUMN "EventAttendance"."totalSeconds" IS 'Total seconds in VC during event';
-COMMENT ON COLUMN "EventAttendance"."attendancePercent" IS 'Percentage of event duration attended';
-COMMENT ON COLUMN "EventAttendance"."metThreshold" IS 'Whether this user met the minimum threshold';
-COMMENT ON COLUMN "EventAttendance"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
 
@@ -538,21 +454,6 @@ CREATE TABLE "EventRequest"
 );
 
 COMMENT ON TABLE "EventRequest" IS 'Members request events, reviewed by NCO/HR/HC';
-COMMENT ON COLUMN "EventRequest".id IS 'Primary key';
-COMMENT ON COLUMN "EventRequest"."factionId" IS 'FK to Faction (null if hub request)';
-COMMENT ON COLUMN "EventRequest"."factionHubId" IS 'FK to FactionHub (null if faction request)';
-COMMENT ON COLUMN "EventRequest"."requestedBy" IS 'FK to User who submitted the request';
-COMMENT ON COLUMN "EventRequest"."eventTypeId" IS 'FK to EventType requested';
-COMMENT ON COLUMN "EventRequest"."preferredDate" IS 'Preferred date/time (auto-converted from user timezone)';
-COMMENT ON COLUMN "EventRequest".description IS 'Additional info about the request';
-COMMENT ON COLUMN "EventRequest".status IS 'Status: pending, approved, denied';
-COMMENT ON COLUMN "EventRequest"."reviewedBy" IS 'FK to User who approved/denied';
-COMMENT ON COLUMN "EventRequest"."reviewedAt" IS 'When it was reviewed';
-COMMENT ON COLUMN "EventRequest"."reviewNote" IS 'Note from reviewer';
-COMMENT ON COLUMN "EventRequest"."eventId" IS 'FK to Event created on approval (null until approved)';
-COMMENT ON COLUMN "EventRequest"."messageId" IS 'Discord message ID of the request embed/container';
-COMMENT ON COLUMN "EventRequest"."createdAt" IS 'When the request was submitted';
-COMMENT ON COLUMN "EventRequest"."updatedAt" IS 'Last update timestamp';
 
 -- -----------------------------------------------------------
 
@@ -567,11 +468,6 @@ CREATE TABLE "RankPromotion"
 );
 
 COMMENT ON TABLE "RankPromotion" IS 'Defines allowed promotion paths between ranks. Enables branching rank trees.';
-COMMENT ON COLUMN "RankPromotion".id IS 'Primary key';
-COMMENT ON COLUMN "RankPromotion"."fromRankId" IS 'FK to Rank being promoted from';
-COMMENT ON COLUMN "RankPromotion"."toRankId" IS 'FK to Rank being promoted to';
-COMMENT ON COLUMN "RankPromotion".type IS 'Movement type: promotion, demotion, or lateral';
-COMMENT ON COLUMN "RankPromotion"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
 
@@ -585,10 +481,6 @@ CREATE TABLE "RankPermission"
 );
 
 COMMENT ON TABLE "RankPermission" IS 'Links ranks to permissions (many-to-many)';
-COMMENT ON COLUMN "RankPermission".id IS 'Primary key';
-COMMENT ON COLUMN "RankPermission"."rankId" IS 'FK to Rank';
-COMMENT ON COLUMN "RankPermission"."permissionId" IS 'FK to Permission';
-COMMENT ON COLUMN "RankPermission"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
 
@@ -606,14 +498,6 @@ CREATE TABLE "RankHistory"
 );
 
 COMMENT ON TABLE "RankHistory" IS 'Logs all rank changes (promotions/demotions) for audit trail.';
-COMMENT ON COLUMN "RankHistory".id IS 'Primary key';
-COMMENT ON COLUMN "RankHistory"."factionUserId" IS 'FK to FactionUser (null if rank change is in a FactionHub)';
-COMMENT ON COLUMN "RankHistory"."factionHubUserId" IS 'FK to FactionHubUser (null if rank change is in a Faction)';
-COMMENT ON COLUMN "RankHistory"."oldRankId" IS 'FK to Rank - the previous rank (null if first rank)';
-COMMENT ON COLUMN "RankHistory"."newRankId" IS 'FK to Rank - the new rank';
-COMMENT ON COLUMN "RankHistory".reason IS 'Reason for the rank change';
-COMMENT ON COLUMN "RankHistory"."changedBy" IS 'FK to User who made the rank change';
-COMMENT ON COLUMN "RankHistory"."createdAt" IS 'When the rank change happened';
 
 -- -----------------------------------------------------------
 
@@ -636,19 +520,6 @@ CREATE TABLE "WelcomeConfig"
 );
 
 COMMENT ON TABLE "WelcomeConfig" IS 'Welcome message configuration per faction/hub';
-COMMENT ON COLUMN "WelcomeConfig".id IS 'Primary key';
-COMMENT ON COLUMN "WelcomeConfig"."factionId" IS 'FK to Faction (null if hub config)';
-COMMENT ON COLUMN "WelcomeConfig"."factionHubId" IS 'FK to FactionHub (null if faction config)';
-COMMENT ON COLUMN "WelcomeConfig"."isEnabled" IS 'Whether welcome messages are active';
-COMMENT ON COLUMN "WelcomeConfig"."messageType" IS 'Type: embed or container';
-COMMENT ON COLUMN "WelcomeConfig"."embedTemplateId" IS 'FK to EmbedTemplate to use (nullable)';
-COMMENT ON COLUMN "WelcomeConfig"."textTemplateId" IS 'FK to TextTemplate to use (nullable)';
-COMMENT ON COLUMN "WelcomeConfig"."containerTemplateId" IS 'FK to ContainerTemplate to use (nullable)';
-COMMENT ON COLUMN "WelcomeConfig"."channelId" IS 'Discord channel ID to send welcome message in';
-COMMENT ON COLUMN "WelcomeConfig"."buttonsConfig" IS 'Button configuration JSON (premium feature)';
-COMMENT ON COLUMN "WelcomeConfig"."isPremiumButtons" IS 'Whether premium buttons are enabled';
-COMMENT ON COLUMN "WelcomeConfig"."createdAt" IS 'Record creation timestamp';
-COMMENT ON COLUMN "WelcomeConfig"."updatedAt" IS 'Record last update timestamp';
 
 -- -----------------------------------------------------------
 
@@ -669,17 +540,6 @@ CREATE TABLE "ReactionRole"
 );
 
 COMMENT ON TABLE "ReactionRole" IS 'Links container buttons/select menus to Discord roles';
-COMMENT ON COLUMN "ReactionRole".id IS 'Primary key';
-COMMENT ON COLUMN "ReactionRole"."containerTemplateId" IS 'FK to ContainerTemplate this belongs to';
-COMMENT ON COLUMN "ReactionRole"."embedTemplateId" IS 'FK to EmbedTemplate (nullable, exactly one template required)';
-COMMENT ON COLUMN "ReactionRole"."textTemplateId" IS 'FK to TextTemplate (nullable, exactly one template required)';
-COMMENT ON COLUMN "ReactionRole"."componentType" IS 'Type: button or select_option';
-COMMENT ON COLUMN "ReactionRole".label IS 'Button/option label text';
-COMMENT ON COLUMN "ReactionRole".emoji IS 'Optional emoji';
-COMMENT ON COLUMN "ReactionRole"."discordRoleId" IS 'Discord role ID to assign/remove';
-COMMENT ON COLUMN "ReactionRole".action IS 'Action: toggle, add, remove';
-COMMENT ON COLUMN "ReactionRole"."sortOrder" IS 'Display order';
-COMMENT ON COLUMN "ReactionRole"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
 
@@ -702,116 +562,140 @@ CREATE TABLE "ScheduledMessage"
 );
 
 COMMENT ON TABLE "ScheduledMessage" IS 'Scheduled/repeating messages using any template type';
-COMMENT ON COLUMN "ScheduledMessage".id IS 'Primary key';
-COMMENT ON COLUMN "ScheduledMessage"."factionId" IS 'FK to Faction (required scope)';
-COMMENT ON COLUMN "ScheduledMessage"."factionHubId" IS 'FK to FactionHub (optional scope)';
-COMMENT ON COLUMN "ScheduledMessage"."embedTemplateId" IS 'FK to EmbedTemplate (exactly one template required)';
-COMMENT ON COLUMN "ScheduledMessage"."textTemplateId" IS 'FK to TextTemplate (exactly one template required)';
-COMMENT ON COLUMN "ScheduledMessage"."containerTemplateId" IS 'FK to ContainerTemplate (exactly one template required)';
-COMMENT ON COLUMN "ScheduledMessage"."channelId" IS 'Discord channel to send to';
-COMMENT ON COLUMN "ScheduledMessage"."scheduledAt" IS 'When to send the message';
-COMMENT ON COLUMN "ScheduledMessage"."repeatInterval" IS 'Repeat interval (null = one-shot, min 1 minute)';
-COMMENT ON COLUMN "ScheduledMessage"."isActive" IS 'Whether scheduling is active';
-COMMENT ON COLUMN "ScheduledMessage"."lastSentAt" IS 'Last time the message was sent';
-COMMENT ON COLUMN "ScheduledMessage"."createdByUserId" IS 'FK to User who created this schedule';
-COMMENT ON COLUMN "ScheduledMessage"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
+-- PL5 BLACKLISTS & WARNINGS (4 distinct tables)
+-- -----------------------------------------------------------
 
-CREATE TABLE "PL5Blacklist"
+CREATE TABLE "FactionBlacklist"
 (
-  id           uuid        NOT NULL DEFAULT gen_random_uuid(),
-  "userId"       uuid        NOT NULL,
-  reason       TEXT        NOT NULL,
-  severity     INT         NOT NULL DEFAULT 1,
-  "issuedBy"     uuid        DEFAULT NULL,
-  "isActive"     BOOLEAN     NOT NULL DEFAULT true,
-  "appealStatus" VARCHAR(20) NOT NULL DEFAULT 'none',
-  "appealReason" TEXT        DEFAULT NULL,
-  "createdAt"    TIMESTAMP   NOT NULL DEFAULT now(),
-  "updatedAt"    TIMESTAMP   NOT NULL DEFAULT now(),
+  id            uuid         NOT NULL DEFAULT gen_random_uuid(),
+  "factionId"     uuid         DEFAULT NULL,
+  "factionName"   VARCHAR(200) NOT NULL,
+  "factionOwner"  VARCHAR(200) DEFAULT NULL,
+  "serverId"      BIGINT       DEFAULT NULL,
+  status        VARCHAR(20)  NOT NULL DEFAULT 'Permanent',
+  "appealDate"    DATE         DEFAULT NULL,
+  "sanctionDate"  DATE         NOT NULL,
+  violations    VARCHAR(100) DEFAULT NULL,
+  evidence      TEXT         DEFAULT NULL,
+  "issuedBy"      uuid         DEFAULT NULL,
+  "isActive"      BOOLEAN      NOT NULL DEFAULT true,
+  "createdAt"     TIMESTAMP    NOT NULL DEFAULT now(),
+  "updatedAt"     TIMESTAMP    NOT NULL DEFAULT now(),
   PRIMARY KEY (id)
 );
 
-COMMENT ON TABLE "PL5Blacklist" IS 'Global PL5 blacklist. All factions/hubs must respond per their config.';
-COMMENT ON COLUMN "PL5Blacklist".id IS 'Primary key';
-COMMENT ON COLUMN "PL5Blacklist"."userId" IS 'FK to User who is blacklisted';
-COMMENT ON COLUMN "PL5Blacklist".reason IS 'Reason for the blacklist';
-COMMENT ON COLUMN "PL5Blacklist".severity IS 'Severity level (1-5)';
-COMMENT ON COLUMN "PL5Blacklist"."issuedBy" IS 'FK to User who issued the blacklist';
-COMMENT ON COLUMN "PL5Blacklist"."isActive" IS 'Whether the blacklist is currently active';
-COMMENT ON COLUMN "PL5Blacklist"."appealStatus" IS 'Appeal status: none, pending, approved, denied';
-COMMENT ON COLUMN "PL5Blacklist"."appealReason" IS 'Reason given in appeal';
-COMMENT ON COLUMN "PL5Blacklist"."createdAt" IS 'When the blacklist was issued';
-COMMENT ON COLUMN "PL5Blacklist"."updatedAt" IS 'Last update timestamp';
+COMMENT ON TABLE "FactionBlacklist" IS 'Factions blacklisted from PL5. These factions cannot use the PL5 discord bot.';
+COMMENT ON COLUMN "FactionBlacklist".status IS 'Permanent, Appealable, Appealed, Expired';
 
 -- -----------------------------------------------------------
 
-CREATE TABLE "PL5BlacklistConfig"
+CREATE TABLE "FactionWarning"
 (
-  id              uuid        NOT NULL DEFAULT gen_random_uuid(),
-  "factionId"       uuid        DEFAULT NULL,
-  "factionHubId"    uuid        DEFAULT NULL,
-  severity        INT         NOT NULL,
-  action          VARCHAR(20) NOT NULL DEFAULT 'flag_only',
-  "banDurationDays" INT         DEFAULT NULL,
-  "notifyChannelId" BIGINT      DEFAULT NULL,
-  "createdAt"       TIMESTAMP   NOT NULL DEFAULT now(),
-  "updatedAt"       TIMESTAMP   NOT NULL DEFAULT now(),
+  id             uuid         NOT NULL DEFAULT gen_random_uuid(),
+  "caseNumber"     INT          NOT NULL,
+  "factionId"      uuid         DEFAULT NULL,
+  "factionName"    VARCHAR(200) NOT NULL,
+  "factionOwner"   VARCHAR(200) DEFAULT NULL,
+  "serverId"       BIGINT       DEFAULT NULL,
+  status         VARCHAR(20)  NOT NULL DEFAULT 'Major Warning',
+  "appealDate"     DATE         DEFAULT NULL,
+  "expirationDate" DATE         DEFAULT NULL,
+  violations     VARCHAR(100) DEFAULT NULL,
+  evidence       TEXT         DEFAULT NULL,
+  "issuedBy"       uuid         DEFAULT NULL,
+  "isActive"       BOOLEAN      NOT NULL DEFAULT true,
+  "createdAt"      TIMESTAMP    NOT NULL DEFAULT now(),
+  "updatedAt"      TIMESTAMP    NOT NULL DEFAULT now(),
   PRIMARY KEY (id)
 );
 
-COMMENT ON TABLE "PL5BlacklistConfig" IS 'Per-faction/hub config for how to respond to PL5 blacklists';
-COMMENT ON COLUMN "PL5BlacklistConfig".id IS 'Primary key';
-COMMENT ON COLUMN "PL5BlacklistConfig"."factionId" IS 'FK to Faction (null if hub config)';
-COMMENT ON COLUMN "PL5BlacklistConfig"."factionHubId" IS 'FK to FactionHub (null if faction config)';
-COMMENT ON COLUMN "PL5BlacklistConfig".severity IS 'Which severity level this config applies to (1-5)';
-COMMENT ON COLUMN "PL5BlacklistConfig".action IS 'Action: auto_ban_perm, auto_ban_temp, flag_only, do_nothing, auto_unban_appeal';
-COMMENT ON COLUMN "PL5BlacklistConfig"."banDurationDays" IS 'Duration of temp ban in days (null if perm or n/a)';
-COMMENT ON COLUMN "PL5BlacklistConfig"."notifyChannelId" IS 'Discord channel to notify when triggered';
-COMMENT ON COLUMN "PL5BlacklistConfig"."createdAt" IS 'Record creation timestamp';
-COMMENT ON COLUMN "PL5BlacklistConfig"."updatedAt" IS 'Last update timestamp';
+COMMENT ON TABLE "FactionWarning" IS 'Factions warned about an issue within PL5.';
+COMMENT ON COLUMN "FactionWarning".status IS 'Major Warning, Minor Warning, Expired Warning, Appealed';
+
+-- -----------------------------------------------------------
+
+CREATE TABLE "UserBlacklist"
+(
+  id               uuid         NOT NULL DEFAULT gen_random_uuid(),
+  "userId"           uuid         DEFAULT NULL,
+  "discordUsername"  VARCHAR(500) NOT NULL,
+  "robloxUsername"   VARCHAR(500) DEFAULT NULL,
+  "discordUserId"    TEXT         NOT NULL,
+  status           VARCHAR(20)  NOT NULL DEFAULT 'Permanent',
+  "appealDate"       DATE         DEFAULT NULL,
+  "sanctionDate"     DATE         NOT NULL,
+  violations       VARCHAR(100) DEFAULT NULL,
+  evidence         TEXT         DEFAULT NULL,
+  "issuedBy"         uuid         DEFAULT NULL,
+  "isActive"         BOOLEAN      NOT NULL DEFAULT true,
+  "createdAt"        TIMESTAMP    NOT NULL DEFAULT now(),
+  "updatedAt"        TIMESTAMP    NOT NULL DEFAULT now(),
+  PRIMARY KEY (id)
+);
+
+COMMENT ON TABLE "UserBlacklist" IS 'Users banned from PL5 entirely.';
+COMMENT ON COLUMN "UserBlacklist"."discordUserId" IS 'Discord user ID(s) - may contain multiple IDs separated by pipes for alt accounts';
+COMMENT ON COLUMN "UserBlacklist".status IS 'Permanent, Appealable, Appealed';
+
+-- -----------------------------------------------------------
+
+CREATE TABLE "UserWarning"
+(
+  id               uuid         NOT NULL DEFAULT gen_random_uuid(),
+  "caseNumber"       INT          NOT NULL,
+  "userId"           uuid         DEFAULT NULL,
+  "discordUsername"  VARCHAR(200) NOT NULL,
+  "robloxUsername"   VARCHAR(200) DEFAULT NULL,
+  "discordUserId"    TEXT         NOT NULL,
+  status           VARCHAR(20)  NOT NULL DEFAULT 'Major Warning',
+  "appealDate"       DATE         DEFAULT NULL,
+  "expirationDate"   DATE         DEFAULT NULL,
+  violations       VARCHAR(100) DEFAULT NULL,
+  evidence         TEXT         DEFAULT NULL,
+  "issuedBy"         uuid         DEFAULT NULL,
+  "isActive"         BOOLEAN      NOT NULL DEFAULT true,
+  "createdAt"        TIMESTAMP    NOT NULL DEFAULT now(),
+  "updatedAt"        TIMESTAMP    NOT NULL DEFAULT now(),
+  PRIMARY KEY (id)
+);
+
+COMMENT ON TABLE "UserWarning" IS 'Users warned for their behaviour within PL5.';
+COMMENT ON COLUMN "UserWarning".status IS 'Major Warning, Minor Warning, Expired Warning, Appealed';
 
 -- -----------------------------------------------------------
 
 CREATE TABLE "Punishment"
 (
-  id                  uuid        NOT NULL DEFAULT gen_random_uuid(),
-  "factionId"           uuid        DEFAULT NULL,
-  "factionHubId"        uuid        DEFAULT NULL,
-  "userId"              uuid        NOT NULL,
-  type                VARCHAR(20) NOT NULL,
-  severity            INT         NOT NULL DEFAULT 1,
-  reason              TEXT        NOT NULL,
-  "issuedBy"            uuid        DEFAULT NULL,
-  "durationDays"        INT         DEFAULT NULL,
-  "expiresAt"           TIMESTAMP   DEFAULT NULL,
-  "isActive"            BOOLEAN     NOT NULL DEFAULT true,
-  "appealStatus"        VARCHAR(20) NOT NULL DEFAULT 'none',
-  "crossFactionVisible" BOOLEAN     NOT NULL DEFAULT false,
-  "pl5BlacklistId"      uuid        DEFAULT NULL,
-  "createdAt"           TIMESTAMP   NOT NULL DEFAULT now(),
-  "updatedAt"           TIMESTAMP   NOT NULL DEFAULT now(),
+  id                    uuid        NOT NULL DEFAULT gen_random_uuid(),
+  "factionId"             uuid        DEFAULT NULL,
+  "factionHubId"          uuid        DEFAULT NULL,
+  "userId"                uuid        NOT NULL,
+  type                  VARCHAR(20) NOT NULL,
+  severity              INT         NOT NULL DEFAULT 1,
+  reason                TEXT        NOT NULL,
+  "issuedBy"              uuid        DEFAULT NULL,
+  "durationDays"          INT         DEFAULT NULL,
+  "expiresAt"             TIMESTAMP   DEFAULT NULL,
+  "isActive"              BOOLEAN     NOT NULL DEFAULT true,
+  "appealStatus"          VARCHAR(20) NOT NULL DEFAULT 'none',
+  "crossFactionVisible"   BOOLEAN     NOT NULL DEFAULT false,
+  "factionBlacklistId"    uuid        DEFAULT NULL,
+  "factionWarningId"      uuid        DEFAULT NULL,
+  "userBlacklistId"       uuid        DEFAULT NULL,
+  "userWarningId"         uuid        DEFAULT NULL,
+  "createdAt"             TIMESTAMP   NOT NULL DEFAULT now(),
+  "updatedAt"             TIMESTAMP   NOT NULL DEFAULT now(),
   PRIMARY KEY (id)
 );
 
 COMMENT ON TABLE "Punishment" IS 'Tracks punishments (warns, bans, kicks, blacklists) per user per faction/hub';
-COMMENT ON COLUMN "Punishment".id IS 'Primary key';
-COMMENT ON COLUMN "Punishment"."factionId" IS 'FK to Faction (null if hub punishment)';
-COMMENT ON COLUMN "Punishment"."factionHubId" IS 'FK to FactionHub (null if faction punishment)';
-COMMENT ON COLUMN "Punishment"."userId" IS 'FK to User who was punished';
 COMMENT ON COLUMN "Punishment".type IS 'Type: warn, kick, ban, tempban, blacklist';
-COMMENT ON COLUMN "Punishment".severity IS 'Severity level (1-5)';
-COMMENT ON COLUMN "Punishment".reason IS 'Reason for the punishment';
-COMMENT ON COLUMN "Punishment"."issuedBy" IS 'FK to User who issued the punishment';
-COMMENT ON COLUMN "Punishment"."durationDays" IS 'Duration in days (null if permanent)';
-COMMENT ON COLUMN "Punishment"."expiresAt" IS 'GENERATED: createdAt + durationDays (null if permanent)';
-COMMENT ON COLUMN "Punishment"."isActive" IS 'Whether the punishment is currently active';
-COMMENT ON COLUMN "Punishment"."appealStatus" IS 'Appeal status: none, pending, approved, denied';
-COMMENT ON COLUMN "Punishment"."crossFactionVisible" IS 'Whether Officer+ in other factions can see this (premium)';
-COMMENT ON COLUMN "Punishment"."pl5BlacklistId" IS 'FK to PL5Blacklist if triggered by PL5 (nullable)';
-COMMENT ON COLUMN "Punishment"."createdAt" IS 'When the punishment was issued';
-COMMENT ON COLUMN "Punishment"."updatedAt" IS 'Last update timestamp';
+COMMENT ON COLUMN "Punishment"."factionBlacklistId" IS 'FK to FactionBlacklist if triggered by PL5 faction blacklist';
+COMMENT ON COLUMN "Punishment"."factionWarningId" IS 'FK to FactionWarning if triggered by PL5 faction warning';
+COMMENT ON COLUMN "Punishment"."userBlacklistId" IS 'FK to UserBlacklist if triggered by PL5 user blacklist';
+COMMENT ON COLUMN "Punishment"."userWarningId" IS 'FK to UserWarning if triggered by PL5 user warning';
 
 -- -----------------------------------------------------------
 
@@ -829,14 +713,6 @@ CREATE TABLE "UserPoints"
 );
 
 COMMENT ON TABLE "UserPoints" IS 'Running event point total per user per faction (optionally per hub)';
-COMMENT ON COLUMN "UserPoints".id IS 'Primary key';
-COMMENT ON COLUMN "UserPoints"."factionUserId" IS 'FK to FactionUser (null if hub points)';
-COMMENT ON COLUMN "UserPoints"."factionHubUserId" IS 'FK to FactionHubUser (null if faction points)';
-COMMENT ON COLUMN "UserPoints"."totalPoints" IS 'Current running point total';
-COMMENT ON COLUMN "UserPoints"."lifetimePoints" IS 'Total points ever earned (never decreases)';
-COMMENT ON COLUMN "UserPoints"."lastEarnedAt" IS 'When points were last earned';
-COMMENT ON COLUMN "UserPoints"."createdAt" IS 'Record creation timestamp';
-COMMENT ON COLUMN "UserPoints"."updatedAt" IS 'Last update timestamp';
 
 -- -----------------------------------------------------------
 
@@ -854,14 +730,6 @@ CREATE TABLE "PointTransaction"
 );
 
 COMMENT ON TABLE "PointTransaction" IS 'Log of every point earned or deducted';
-COMMENT ON COLUMN "PointTransaction".id IS 'Primary key';
-COMMENT ON COLUMN "PointTransaction"."userPointsId" IS 'FK to UserPoints record';
-COMMENT ON COLUMN "PointTransaction".amount IS 'Points added (positive) or deducted (negative)';
-COMMENT ON COLUMN "PointTransaction".reason IS 'Why points were given/deducted';
-COMMENT ON COLUMN "PointTransaction"."sourceType" IS 'Source: event_attendance, manual, bonus, deduction';
-COMMENT ON COLUMN "PointTransaction"."eventLogId" IS 'FK to EventLog if earned from event (nullable)';
-COMMENT ON COLUMN "PointTransaction"."grantedBy" IS 'FK to User who granted points (null if automatic)';
-COMMENT ON COLUMN "PointTransaction"."createdAt" IS 'When the transaction occurred';
 
 -- -----------------------------------------------------------
 
@@ -876,11 +744,6 @@ CREATE TABLE "PromotionThreshold"
 );
 
 COMMENT ON TABLE "PromotionThreshold" IS 'Point thresholds per rank for promotion flagging';
-COMMENT ON COLUMN "PromotionThreshold".id IS 'Primary key';
-COMMENT ON COLUMN "PromotionThreshold"."rankId" IS 'FK to Rank this threshold applies to';
-COMMENT ON COLUMN "PromotionThreshold"."pointsRequired" IS 'Points needed to be flagged for promotion';
-COMMENT ON COLUMN "PromotionThreshold"."createdAt" IS 'Record creation timestamp';
-COMMENT ON COLUMN "PromotionThreshold"."updatedAt" IS 'Last update timestamp';
 
 -- -----------------------------------------------------------
 
@@ -899,15 +762,6 @@ CREATE TABLE "PromotionFlag"
 );
 
 COMMENT ON TABLE "PromotionFlag" IS 'Users flagged for promotion after reaching point threshold';
-COMMENT ON COLUMN "PromotionFlag".id IS 'Primary key';
-COMMENT ON COLUMN "PromotionFlag"."factionUserId" IS 'FK to FactionUser (null if hub)';
-COMMENT ON COLUMN "PromotionFlag"."factionHubUserId" IS 'FK to FactionHubUser (null if faction)';
-COMMENT ON COLUMN "PromotionFlag"."currentRankId" IS 'FK to Rank they currently hold';
-COMMENT ON COLUMN "PromotionFlag"."pointsAtFlag" IS 'Points they had when flagged';
-COMMENT ON COLUMN "PromotionFlag".status IS 'Status: pending, approved, denied, expired';
-COMMENT ON COLUMN "PromotionFlag"."reviewedBy" IS 'FK to User who reviewed (null if pending)';
-COMMENT ON COLUMN "PromotionFlag"."reviewedAt" IS 'When it was reviewed';
-COMMENT ON COLUMN "PromotionFlag"."createdAt" IS 'When the flag was created';
 
 -- -----------------------------------------------------------
 
@@ -927,16 +781,6 @@ CREATE TABLE "PromoLock"
 );
 
 COMMENT ON TABLE "PromoLock" IS 'Locks a user''s rank from being changed for a duration';
-COMMENT ON COLUMN "PromoLock".id IS 'Primary key';
-COMMENT ON COLUMN "PromoLock"."factionUserId" IS 'FK to FactionUser (null if hub lock)';
-COMMENT ON COLUMN "PromoLock"."factionHubUserId" IS 'FK to FactionHubUser (null if faction lock)';
-COMMENT ON COLUMN "PromoLock".reason IS 'Reason for the lock';
-COMMENT ON COLUMN "PromoLock"."triggerType" IS 'How it was triggered: manual, threshold, cooldown';
-COMMENT ON COLUMN "PromoLock"."lockedBy" IS 'FK to User who applied the lock (null if automatic)';
-COMMENT ON COLUMN "PromoLock"."lockedAt" IS 'When the lock was applied';
-COMMENT ON COLUMN "PromoLock"."expiresAt" IS 'When the lock expires (null if indefinite)';
-COMMENT ON COLUMN "PromoLock"."isActive" IS 'Whether the lock is currently active';
-COMMENT ON COLUMN "PromoLock"."createdAt" IS 'Record creation timestamp';
 
 -- -----------------------------------------------------------
 -- STATS TABLES
@@ -993,9 +837,6 @@ CREATE TABLE "UserStats"
   PRIMARY KEY (id)
 );
 
-COMMENT ON COLUMN "UserStats".id IS 'Primary key';
-COMMENT ON COLUMN "UserStats"."userId" IS 'FK to User';
-
 -- -----------------------------------------------------------
 
 CREATE TABLE "FactionStats"
@@ -1048,8 +889,6 @@ CREATE TABLE "FactionStats"
   "updatedAt"                      TIMESTAMP   NOT NULL DEFAULT now(),
   PRIMARY KEY (id)
 );
-
-COMMENT ON COLUMN "FactionStats"."factionId" IS 'FK to Faction';
 
 -- -----------------------------------------------------------
 
@@ -1104,8 +943,6 @@ CREATE TABLE "FactionHubStats"
   PRIMARY KEY (id)
 );
 
-COMMENT ON COLUMN "FactionHubStats"."factionHubId" IS 'FK to FactionHub';
-
 -- -----------------------------------------------------------
 -- DAILY STATS TABLES
 -- -----------------------------------------------------------
@@ -1124,9 +961,6 @@ CREATE TABLE "UserDailyStats"
   PRIMARY KEY (id)
 );
 
-COMMENT ON COLUMN "UserDailyStats"."userId" IS 'FK to User';
-COMMENT ON COLUMN "UserDailyStats"."dateKey" IS 'The date this daily snapshot represents';
-
 -- -----------------------------------------------------------
 
 CREATE TABLE "GuildDailyStats"
@@ -1143,9 +977,6 @@ CREATE TABLE "GuildDailyStats"
   PRIMARY KEY (id)
 );
 
-COMMENT ON COLUMN "GuildDailyStats"."factionId" IS 'FK to Faction';
-COMMENT ON COLUMN "GuildDailyStats"."dateKey" IS 'The date this daily snapshot represents';
-
 -- -----------------------------------------------------------
 
 CREATE TABLE "FactionHubDailyStats"
@@ -1161,9 +992,6 @@ CREATE TABLE "FactionHubDailyStats"
   "updatedAt"         TIMESTAMP   NOT NULL DEFAULT now(),
   PRIMARY KEY (id)
 );
-
-COMMENT ON COLUMN "FactionHubDailyStats"."factionHubId" IS 'FK to FactionHub';
-COMMENT ON COLUMN "FactionHubDailyStats"."dateKey" IS 'The date this daily snapshot represents';
 
 -- ============================================================
 -- FOREIGN KEYS
@@ -1491,23 +1319,41 @@ ALTER TABLE "ScheduledMessage"
   ADD CONSTRAINT "FK_User_TO_ScheduledMessage"
     FOREIGN KEY ("createdByUserId") REFERENCES "User" (id);
 
--- PL5Blacklist
-ALTER TABLE "PL5Blacklist"
-  ADD CONSTRAINT "FK_User_TO_PL5Blacklist"
-    FOREIGN KEY ("userId") REFERENCES "User" (id);
-
-ALTER TABLE "PL5Blacklist"
-  ADD CONSTRAINT "FK_User_TO_PL5Blacklist1"
-    FOREIGN KEY ("issuedBy") REFERENCES "User" (id);
-
--- PL5BlacklistConfig
-ALTER TABLE "PL5BlacklistConfig"
-  ADD CONSTRAINT "FK_Faction_TO_PL5BlacklistConfig"
+-- FactionBlacklist
+ALTER TABLE "FactionBlacklist"
+  ADD CONSTRAINT "FK_Faction_TO_FactionBlacklist"
     FOREIGN KEY ("factionId") REFERENCES "Faction" (id);
 
-ALTER TABLE "PL5BlacklistConfig"
-  ADD CONSTRAINT "FK_FactionHub_TO_PL5BlacklistConfig"
-    FOREIGN KEY ("factionHubId") REFERENCES "FactionHub" (id);
+ALTER TABLE "FactionBlacklist"
+  ADD CONSTRAINT "FK_User_TO_FactionBlacklist"
+    FOREIGN KEY ("issuedBy") REFERENCES "User" (id);
+
+-- FactionWarning
+ALTER TABLE "FactionWarning"
+  ADD CONSTRAINT "FK_Faction_TO_FactionWarning"
+    FOREIGN KEY ("factionId") REFERENCES "Faction" (id);
+
+ALTER TABLE "FactionWarning"
+  ADD CONSTRAINT "FK_User_TO_FactionWarning"
+    FOREIGN KEY ("issuedBy") REFERENCES "User" (id);
+
+-- UserBlacklist
+ALTER TABLE "UserBlacklist"
+  ADD CONSTRAINT "FK_User_TO_UserBlacklist"
+    FOREIGN KEY ("userId") REFERENCES "User" (id);
+
+ALTER TABLE "UserBlacklist"
+  ADD CONSTRAINT "FK_User_TO_UserBlacklist1"
+    FOREIGN KEY ("issuedBy") REFERENCES "User" (id);
+
+-- UserWarning
+ALTER TABLE "UserWarning"
+  ADD CONSTRAINT "FK_User_TO_UserWarning"
+    FOREIGN KEY ("userId") REFERENCES "User" (id);
+
+ALTER TABLE "UserWarning"
+  ADD CONSTRAINT "FK_User_TO_UserWarning1"
+    FOREIGN KEY ("issuedBy") REFERENCES "User" (id);
 
 -- Punishment
 ALTER TABLE "Punishment"
@@ -1527,8 +1373,20 @@ ALTER TABLE "Punishment"
     FOREIGN KEY ("issuedBy") REFERENCES "User" (id);
 
 ALTER TABLE "Punishment"
-  ADD CONSTRAINT "FK_PL5Blacklist_TO_Punishment"
-    FOREIGN KEY ("pl5BlacklistId") REFERENCES "PL5Blacklist" (id);
+  ADD CONSTRAINT "FK_FactionBlacklist_TO_Punishment"
+    FOREIGN KEY ("factionBlacklistId") REFERENCES "FactionBlacklist" (id);
+
+ALTER TABLE "Punishment"
+  ADD CONSTRAINT "FK_FactionWarning_TO_Punishment"
+    FOREIGN KEY ("factionWarningId") REFERENCES "FactionWarning" (id);
+
+ALTER TABLE "Punishment"
+  ADD CONSTRAINT "FK_UserBlacklist_TO_Punishment"
+    FOREIGN KEY ("userBlacklistId") REFERENCES "UserBlacklist" (id);
+
+ALTER TABLE "Punishment"
+  ADD CONSTRAINT "FK_UserWarning_TO_Punishment"
+    FOREIGN KEY ("userWarningId") REFERENCES "UserWarning" (id);
 
 -- UserPoints
 ALTER TABLE "UserPoints"
