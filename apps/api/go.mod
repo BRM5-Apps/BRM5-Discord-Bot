@@ -1,6 +1,6 @@
 module github.com/faction-hub/api
 
-go 1.22
+go 1.26.1
 
 require (
 	github.com/gin-contrib/cors v1.7.6
