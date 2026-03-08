@@ -2,9 +2,13 @@ package handler
 
 import (
 	"net/http"
+	"strings"
 
-	"github.com/barekit/golang-boilerplate/internal/service"
+	dtoreq "github.com/faction-hub/api/internal/dto/request"
+	dtoresp "github.com/faction-hub/api/internal/dto/response"
+	"github.com/faction-hub/api/internal/service"
 	"github.com/gin-gonic/gin"
+	apiresponse "github.com/faction-hub/api/pkg/response"
 )
 
 type AuthHandler struct {
@@ -15,78 +19,136 @@ func NewAuthHandler(authService service.AuthService) *AuthHandler {
 	return &AuthHandler{authService: authService}
 }
 
-type LoginRequest struct {
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required"`
+func (h *AuthHandler) RegisterRoutes(group *gin.RouterGroup) {
+	group.POST("/discord", h.DiscordAuth)
+	group.POST("/refresh", h.Refresh)
+	group.GET("/me", h.Me)
 }
 
-type RegisterRequest struct {
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required,min=6"`
-}
-
-// Login godoc
-// @Summary      Login user
-// @Description  Authenticate user and return JWT token
-// @Tags         auth
-// @Accept       json
-// @Produce      json
-// @Param        request body LoginRequest true "Login Credentials"
-// @Success      200  {object}  map[string]string
-// @Failure      400  {object}  map[string]string
-// @Failure      401  {object}  map[string]string
-// @Router       /auth/login [post]
-func (h *AuthHandler) Login(c *gin.Context) {
-	var req LoginRequest
+// DiscordAuth godoc
+// @Summary Authenticate with NextAuth JWT from Discord OAuth
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param body body request.DiscordAuthRequest true "NextAuth JWT"
+// @Success 200 {object} response.Envelope
+// @Failure 400 {object} response.Envelope "Invalid request"
+// @Failure 401 {object} response.Envelope "Invalid or expired token"
+// @Router /api/v1/auth/discord [post]
+func (h *AuthHandler) DiscordAuth(c *gin.Context) {
+	var req dtoreq.DiscordAuthRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apiresponse.Error(c, http.StatusBadRequest, "AUTH_BAD_REQUEST", "invalid request body")
 		return
 	}
 
-	token, err := h.authService.Login(req.Email, req.Password)
+	// Validate NextAuth JWT from frontend
+	nextAuthClaims, err := h.authService.ValidateNextAuthJWT(req.Code)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
+		writeServiceError(c, err, "AUTH_NEXTAUTH_INVALID", "invalid nextauth token")
 		return
 	}
 
-	// Set cookie
-	c.SetCookie("token", token, 3600*24, "/", "", false, true) // Secure=false for dev
-	c.JSON(http.StatusOK, gin.H{"token": token})
+	// Ensure user exists in database
+	user, err := h.authService.GetOrCreateUser(
+		nextAuthClaims.Sub,
+		nextAuthClaims.Name,
+		nextAuthClaims.Picture,
+	)
+	if err != nil {
+		writeServiceError(c, err, "AUTH_USER_SYNC_FAILED", "failed to sync user")
+		return
+	}
+
+	// Issue our own short-lived API token
+	apiToken, err := h.authService.IssueAPIToken(user)
+	if err != nil {
+		writeServiceError(c, err, "AUTH_TOKEN_ISSUE_FAILED", "failed to issue api token")
+		return
+	}
+
+	apiresponse.Success(c, http.StatusOK, gin.H{
+		"token": apiToken,
+		"user": dtoresp.CurrentUserResponse{
+			User: user,
+		},
+	})
 }
 
-// Register godoc
-// @Summary      Register user
-// @Description  Register a new user
-// @Tags         auth
-// @Accept       json
-// @Produce      json
-// @Param        request body RegisterRequest true "Register Details"
-// @Success      201  {object}  map[string]string
-// @Failure      400  {object}  map[string]string
-// @Router       /auth/register [post]
-func (h *AuthHandler) Register(c *gin.Context) {
-	var req RegisterRequest
+// Refresh godoc
+// @Summary Refresh API JWT
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param body body request.RefreshTokenRequest true "Current API token"
+// @Success 200 {object} response.Envelope
+// @Failure 400 {object} response.Envelope "Invalid request"
+// @Failure 401 {object} response.Envelope "Invalid or expired token"
+// @Router /api/v1/auth/refresh [post]
+func (h *AuthHandler) Refresh(c *gin.Context) {
+	var req dtoreq.RefreshTokenRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apiresponse.Error(c, http.StatusBadRequest, "AUTH_BAD_REQUEST", "invalid request body")
 		return
 	}
 
-	if err := h.authService.Register(req.Email, req.Password); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	// Validate existing API token
+	claims, err := h.authService.ValidateJWT(req.Token)
+	if err != nil {
+		writeServiceError(c, err, "AUTH_TOKEN_INVALID", "invalid or expired token")
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"message": "User created successfully"})
+	// Issue new API token with refreshed expiration
+	newToken, err := h.authService.RefreshToken(claims)
+	if err != nil {
+		writeServiceError(c, err, "AUTH_TOKEN_REFRESH_FAILED", "failed to refresh token")
+		return
+	}
+
+	apiresponse.Success(c, http.StatusOK, dtoresp.AuthTokenResponse{Token: newToken})
 }
 
-// Logout godoc
-// @Summary      Logout user
-// @Description  Clear auth cookie
-// @Tags         auth
-// @Produce      json
-// @Success      200  {object}  map[string]string
-// @Router       /auth/logout [post]
-func (h *AuthHandler) Logout(c *gin.Context) {
-	c.SetCookie("token", "", -1, "/", "", false, true)
-	c.JSON(http.StatusOK, gin.H{"message": "Logged out successfully"})
+// Me godoc
+// @Summary Get current authenticated user
+// @Tags auth
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} response.Envelope
+// @Failure 401 {object} response.Envelope "Missing or invalid token"
+// @Router /api/v1/auth/me [get]
+func (h *AuthHandler) Me(c *gin.Context) {
+	authHeader := c.GetHeader("Authorization")
+	if authHeader == "" {
+		apiresponse.Error(c, http.StatusUnauthorized, "AUTH_TOKEN_REQUIRED", "missing authorization header")
+		return
+	}
+
+	const bearerPrefix = "Bearer "
+	if !strings.HasPrefix(authHeader, bearerPrefix) {
+		apiresponse.Error(c, http.StatusUnauthorized, "AUTH_TOKEN_INVALID", "invalid authorization format")
+		return
+	}
+
+	tokenString := strings.TrimSpace(authHeader[len(bearerPrefix):])
+	if tokenString == "" {
+		apiresponse.Error(c, http.StatusUnauthorized, "AUTH_TOKEN_REQUIRED", "missing bearer token")
+		return
+	}
+
+	// Validate API token
+	claims, err := h.authService.ValidateJWT(tokenString)
+	if err != nil {
+		writeServiceError(c, err, "AUTH_TOKEN_INVALID", "invalid or expired token")
+		return
+	}
+
+	// Load user from database
+	user, err := h.authService.GetOrCreateUser(claims.DiscordID, claims.Username, claims.AvatarURL)
+	if err != nil {
+		writeServiceError(c, err, "AUTH_USER_LOAD_FAILED", "failed to load current user")
+		return
+	}
+
+	apiresponse.Success(c, http.StatusOK, dtoresp.CurrentUserResponse{User: user})
 }

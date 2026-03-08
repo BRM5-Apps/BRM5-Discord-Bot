@@ -3,12 +3,13 @@ package service
 import (
 	"time"
 
-	"github.com/barekit/golang-boilerplate/internal/config"
+	"github.com/faction-hub/api/internal/config"
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// JWTService is kept for backward compatibility; prefer AuthService for new logic.
 type JWTService interface {
-	GenerateToken(userID uint, role string) (string, error)
+	GenerateToken(userID string, role string) (string, error)
 	ValidateToken(tokenString string) (*jwt.Token, error)
 }
 
@@ -18,23 +19,24 @@ type jwtService struct {
 }
 
 type CustomClaims struct {
-	UserID uint   `json:"user_id"`
+	UserID string `json:"user_id"`
 	Role   string `json:"role"`
 	jwt.RegisteredClaims
 }
 
 func NewJWTService(cfg *config.Config) JWTService {
 	return &jwtService{
-		secretKey: cfg.JWT.Secret,
-		issuer:    "golang-boilerplate",
+		secretKey: cfg.JWTSecret,
+		issuer:    "faction-hub",
 	}
 }
 
-func (s *jwtService) GenerateToken(userID uint, role string) (string, error) {
+func (s *jwtService) GenerateToken(userID string, role string) (string, error) {
 	claims := &CustomClaims{
 		UserID: userID,
 		Role:   role,
 		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   userID,
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
 			Issuer:    s.issuer,
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

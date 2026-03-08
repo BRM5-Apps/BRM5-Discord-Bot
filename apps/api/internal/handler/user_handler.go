@@ -1,84 +1,82 @@
 package handler
 
 import (
-	"net/http"
-	"strconv"
+    "net/http"
 
-	"github.com/barekit/golang-boilerplate/internal/service"
-	"github.com/gin-gonic/gin"
+    dtoreq "github.com/faction-hub/api/internal/dto/request"
+    dtoresp "github.com/faction-hub/api/internal/dto/response"
+    "github.com/faction-hub/api/internal/service"
+    "github.com/gin-gonic/gin"
+    "github.com/google/uuid"
+    apiresponse "github.com/faction-hub/api/pkg/response"
 )
 
 type UserHandler struct {
-	userService service.UserService
+    userService service.UserService
 }
 
 func NewUserHandler(userService service.UserService) *UserHandler {
-	return &UserHandler{userService: userService}
+    return &UserHandler{userService: userService}
 }
 
-// GetMe godoc
-// @Summary      Get current user
-// @Description  Get profile of currently logged in user
-// @Tags         users
-// @Produce      json
-// @Security     ApiKeyAuth
-// @Success      200  {object}  models.User
-// @Failure      401  {object}  map[string]string
-// @Failure      404  {object}  map[string]string
-// @Router       /users/me [get]
-func (h *UserHandler) GetMe(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
-		return
-	}
-
-	// userID might be float64 if coming from JSON unmarshal of claims
-	var id uint
-	switch v := userID.(type) {
-	case float64:
-		id = uint(v)
-	case uint:
-		id = v
-	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID type"})
-		return
-	}
-
-	user, err := h.userService.GetByID(id)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
-		return
-	}
-
-	c.JSON(http.StatusOK, user)
+func (h *UserHandler) RegisterRoutes(group *gin.RouterGroup) {
+    group.GET(":userId", h.GetUser)
+    group.PATCH(":userId", h.UpdateUser)
 }
 
 // GetUser godoc
-// @Summary      Get user by ID
-// @Description  Get user details by ID (Admin only)
-// @Tags         users
-// @Produce      json
-// @Security     ApiKeyAuth
-// @Param        id   path      int  true  "User ID"
-// @Success      200  {object}  models.User
-// @Failure      400  {object}  map[string]string
-// @Failure      403  {object}  map[string]string
-// @Failure      404  {object}  map[string]string
-// @Router       /users/:id [get]
+// @Summary Get user profile
+// @Tags users
+// @Produce json
+// @Param userId path string true "User ID"
+// @Success 200 {object} response.Envelope
+// @Router /api/v1/users/{userId} [get]
 func (h *UserHandler) GetUser(c *gin.Context) {
-	idParam := c.Param("id")
-	id, err := strconv.Atoi(idParam)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
-		return
-	}
+    userID, err := uuid.Parse(c.Param("userId"))
+    if err != nil {
+        apiresponse.Error(c, http.StatusBadRequest, "USER_ID_INVALID", "invalid user id")
+        return
+    }
 
-	user, err := h.userService.GetByID(uint(id))
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
-		return
-	}
+    user, svcErr := h.userService.GetUser(c.Request.Context(), userID)
+    if svcErr != nil {
+        writeServiceError(c, svcErr, "USER_GET_FAILED", "failed to get user")
+        return
+    }
 
-	c.JSON(http.StatusOK, user)
+    apiresponse.Success(c, http.StatusOK, dtoresp.UserResponse{User: user})
+}
+
+// UpdateUser godoc
+// @Summary Update user profile
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param userId path string true "User ID"
+// @Param body body request.UpdateUserRequest true "Update user request"
+// @Success 200 {object} response.Envelope
+// @Router /api/v1/users/{userId} [patch]
+func (h *UserHandler) UpdateUser(c *gin.Context) {
+    userID, err := uuid.Parse(c.Param("userId"))
+    if err != nil {
+        apiresponse.Error(c, http.StatusBadRequest, "USER_ID_INVALID", "invalid user id")
+        return
+    }
+
+    var req dtoreq.UpdateUserRequest
+    if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+        apiresponse.Error(c, http.StatusBadRequest, "USER_BAD_REQUEST", "invalid request body")
+        return
+    }
+
+    updated, svcErr := h.userService.UpdateUser(c.Request.Context(), userID, service.UpdateUserInput{
+        Username:  req.Username,
+        AvatarURL: req.AvatarURL,
+    })
+    if svcErr != nil {
+        writeServiceError(c, svcErr, "USER_UPDATE_FAILED", "failed to update user")
+        return
+    }
+
+    apiresponse.Success(c, http.StatusOK, dtoresp.UserResponse{User: updated})
 }

@@ -1,13 +1,17 @@
 package repository
 
 import (
-	"github.com/barekit/golang-boilerplate/internal/models"
+	"context"
+
+	"github.com/faction-hub/api/internal/models"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
+// RoleRepository is kept for backward compatibility and maps to Rank.
 type RoleRepository interface {
-	FindByName(name string) (*models.Role, error)
-	Create(role *models.Role) error
+	FindByName(ctx context.Context, name string) (*models.Rank, error)
+	Create(ctx context.Context, rank *models.Rank) error
 }
 
 type roleRepository struct {
@@ -18,14 +22,20 @@ func NewRoleRepository(db *gorm.DB) RoleRepository {
 	return &roleRepository{db: db}
 }
 
-func (r *roleRepository) FindByName(name string) (*models.Role, error) {
-	var role models.Role
-	if err := r.db.Where("name = ?", name).First(&role).Error; err != nil {
+func (r *roleRepository) FindByName(ctx context.Context, name string) (*models.Rank, error) {
+	var rank models.Rank
+	if err := r.db.WithContext(ctx).Where("name = ?", name).First(&rank).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
 		return nil, err
 	}
-	return &role, nil
+	return &rank, nil
 }
 
-func (r *roleRepository) Create(role *models.Role) error {
-	return r.db.Create(role).Error
+func (r *roleRepository) Create(ctx context.Context, rank *models.Rank) error {
+	if rank.ID == uuid.Nil {
+		rank.ID = uuid.New()
+	}
+	return r.db.WithContext(ctx).Create(rank).Error
 }

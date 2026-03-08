@@ -1,34 +1,23 @@
 package models
 
 import (
-	"time"
-
-	"golang.org/x/crypto/bcrypt"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"time"
 )
 
 type User struct {
-	ID        uint           `gorm:"primaryKey" json:"id"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
-	Email     string         `gorm:"uniqueIndex;not null" json:"email"`
-	Password  string         `gorm:"not null" json:"-"`
-	RoleID    uint           `json:"role_id"`
-	Role      Role           `json:"role"`
+	ID               uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	DiscordID        string         `gorm:"uniqueIndex;not null" json:"discord_id" validate:"required"`
+	Username         string         `gorm:"not null" json:"username" validate:"required,max=255"`
+	AvatarURL        string         `json:"avatar_url"`
+	GlobalRole       string         `gorm:"type:varchar(50);default:'user'" json:"global_role"` // user, admin
+	StripeCustomerID string         `json:"stripe_customer_id"`
+	CreatedAt        time.Time      `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt        time.Time      `gorm:"autoUpdateTime" json:"updated_at"`
+	DeletedAt        gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-func (u *User) BeforeSave(tx *gorm.DB) (err error) {
-	if u.Password != "" {
-		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(u.Password), bcrypt.DefaultCost)
-		if err != nil {
-			return err
-		}
-		u.Password = string(hashedPassword)
-	}
-	return nil
-}
-
-func (u *User) CheckPassword(password string) error {
-	return bcrypt.CompareHashAndPassword([]byte(u.Password), []byte(password))
+func (User) TableName() string {
+	return "users"
 }

@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  postgres-test:
+    image: postgres:15-alpine
+    container_name: faction-hub-test-db
+    environment:
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_pass
+      POSTGRES_DB: test_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - test_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test_user -d test_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - test_network
+
+  # Optional: Run API tests in container
+  api-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: faction-hub-api-test
+    environment:
+      DATABASE_URL: postgres://test_user:test_pass@postgres-test:5432/test_db?sslmode=disable
+      JWT_SECRET: test-jwt-secret-for-testing-only
+      NEXTAUTH_SECRET: test-nextauth-secret
+      BOT_API_KEY: test-bot-api-key
+      GIN_MODE: test
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    command: ["go", "test", "-v", "./..."]
+    networks:
+      - test_network
+    profiles:
+      - test-container  # Only start with: docker-compose --profile test-container up
+
+volumes:
+  test_postgres_data:
+    driver: local
+
+networks:
+  test_network:
+    driver: bridge

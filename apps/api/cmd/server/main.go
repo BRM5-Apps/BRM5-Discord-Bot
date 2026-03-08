@@ -1,97 +1,104 @@
 package main
 
 import (
-	"context"
+	"fmt"
 	"net/http"
+	"time"
 
-	"github.com/barekit/golang-boilerplate/internal/config"
-	"github.com/barekit/golang-boilerplate/internal/database"
-	"github.com/barekit/golang-boilerplate/internal/handler"
-	"github.com/barekit/golang-boilerplate/internal/middleware"
-	"github.com/barekit/golang-boilerplate/internal/repository"
-	"github.com/barekit/golang-boilerplate/internal/routes"
-	"github.com/barekit/golang-boilerplate/internal/service"
-	"github.com/barekit/golang-boilerplate/pkg/logger"
+	"github.com/faction-hub/api/internal/config"
+	"github.com/faction-hub/api/internal/models"
+	"github.com/faction-hub/api/internal/routes"
+	"github.com/faction-hub/api/pkg/logger"
+	"github.com/faction-hub/api/pkg/validator"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/fx"
-	"go.uber.org/zap"
+	"github.com/golang-migrate/migrate/v4"
+	postgresmigrate "github.com/golang-migrate/migrate/v4/database/postgres"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
+	gozap "go.uber.org/zap"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
 )
 
-// @title           Go Boilerplate API
-// @version         1.0
-// @description     This is a sample server for Go Boilerplate.
-// @termsOfService  http://swagger.io/terms/
-
-// @contact.name   API Support
-// @contact.url    http://www.swagger.io/support
-// @contact.email  support@swagger.io
-
-// @license.name  Apache 2.0
-// @license.url   http://www.apache.org/licenses/LICENSE-2.0.html
-
-// @host      localhost:8080
-// @BasePath  /api/v1
-
-// @securityDefinitions.apikey  ApiKeyAuth
-// @in                          header
-// @name                        Authorization
 func main() {
-	fx.New(
-		fx.Provide(
-			// Core Infrastructure
-			config.LoadConfig,
-			database.NewDatabase,
-			logger.NewLogger,
-
-			// Repositories
-			repository.NewUserRepository,
-			repository.NewRoleRepository,
-
-			// Services
-			service.NewJWTService,
-			service.NewAuthService,
-			service.NewUserService,
-
-			// Middlewares
-			middleware.NewMiddleware,
-
-			// Handlers
-			handler.NewAuthHandler,
-			handler.NewUserHandler,
-
-			// Gin Engine
-			gin.Default,
-		),
-		fx.Invoke(
-			// Register Routes
-			routes.RegisterRoutes,
-			// Start Server
-			startServer,
-			// Run Migrations
-			database.Migrate,
-		),
-	).Run()
-}
-
-func startServer(lc fx.Lifecycle, r *gin.Engine, cfg *config.Config, log *zap.Logger) {
-	srv := &http.Server{
-		Addr:    ":" + cfg.Server.Port,
-		Handler: r,
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		panic(fmt.Errorf("load config: %w", err))
 	}
 
-	lc.Append(fx.Hook{
-		OnStart: func(ctx context.Context) error {
-			log.Info("Starting server", zap.String("port", cfg.Server.Port))
-			go func() {
-				if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-					log.Fatal("Server failed to start", zap.Error(err))
-				}
-			}()
-			return nil
-		},
-		OnStop: func(ctx context.Context) error {
-			log.Info("Stopping server")
-			return srv.Shutdown(ctx)
-		},
-	})
+	log, err := logger.New(cfg.Environment)
+	if err != nil {
+		panic(fmt.Errorf("init logger: %w", err))
+	}
+	defer func() { _ = log.Sync() }()
+
+	if err := validator.Setup(); err != nil {
+		log.Fatal("validator setup failed", gozap.Error(err))
+	}
+
+	db, err := newGormDB(cfg)
+	if err != nil {
+		log.Fatal("database connection failed", gozap.Error(err))
+	}
+
+	if err := runMigrations(db); err != nil {
+		log.Fatal("migration run failed", gozap.Error(err))
+	}
+
+	r := gin.New()
+	handlers, middleware := routes.InitDependencies(db, cfg)
+	routes.RegisterRoutes(r, handlers, middleware)
+
+	server := &http.Server{
+		Addr:              ":" + cfg.ServerPort,
+		Handler:           r,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	log.Info("server starting", gozap.String("port", cfg.ServerPort))
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Fatal("server stopped unexpectedly", gozap.Error(err))
+	}
+}
+
+func newGormDB(cfg *config.Config) (*gorm.DB, error) {
+	dsn := fmt.Sprintf(
+		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
+		cfg.Database.Host,
+		cfg.Database.Port,
+		cfg.Database.User,
+		cfg.Database.Password,
+		cfg.Database.Name,
+		cfg.Database.SSLMode,
+	)
+
+	return gorm.Open(postgres.Open(dsn), &gorm.Config{})
+}
+
+func runMigrations(db *gorm.DB) error {
+	// First, apply automatic GORM migrations for all models
+	if err := models.AutoMigrate(db); err != nil {
+		return fmt.Errorf("auto migrate models: %w", err)
+	}
+
+	// Then, run any explicit SQL migrations from internal/database/migrations
+	sqlDB, err := db.DB()
+	if err != nil {
+		return fmt.Errorf("resolve sql db: %w", err)
+	}
+
+	driver, err := postgresmigrate.WithInstance(sqlDB, &postgresmigrate.Config{})
+	if err != nil {
+		return fmt.Errorf("create migrate driver: %w", err)
+	}
+
+	m, err := migrate.NewWithDatabaseInstance("file://internal/database/migrations", "postgres", driver)
+	if err != nil {
+		return fmt.Errorf("create migrate instance: %w", err)
+	}
+
+	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
+		return fmt.Errorf("apply migrations: %w", err)
+	}
+
+	return nil
 }
