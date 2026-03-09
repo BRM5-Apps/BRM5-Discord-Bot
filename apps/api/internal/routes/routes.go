@@ -103,6 +103,9 @@ func RegisterRoutes(r *gin.Engine, h *Handlers, mw *Middleware) {
         bot.POST("/members/sync", h.Bot.SyncMembers)
         bot.POST("/members/join", h.Bot.MemberJoin)
         bot.POST("/members/leave", h.Bot.MemberLeave)
+
+        // Faction index endpoint
+        bot.PUT("/factions/index", h.Bot.UpsertFactionIndex)
         
         // Config endpoints
         bot.GET("/factions/:factionId/config", h.Bot.GetFactionConfig)
