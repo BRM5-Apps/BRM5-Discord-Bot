@@ -53,7 +53,11 @@ func LoadConfig() (*Config, error) {
 	v.SetDefault("STRIPE_WEBHOOK_SECRET", "")
 	v.SetDefault("STRIPE_PRICE_PRO", "")
 	v.SetDefault("STRIPE_PRICE_ENTERPRISE", "")
-	v.SetDefault("SERVER_PORT", "8080")
+	defaultServerPort := v.GetString("PORT")
+	if defaultServerPort == "" {
+		defaultServerPort = "8080"
+	}
+	v.SetDefault("SERVER_PORT", defaultServerPort)
 	v.SetDefault("ALLOWED_ORIGINS", "http://localhost:3000")
 	v.SetDefault("APP_ENV", "dev")
 
