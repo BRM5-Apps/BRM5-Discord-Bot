@@ -1,8 +1,10 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -58,9 +60,11 @@ func LoadConfig() (*Config, error) {
 	v.SetDefault("APP_ENV", "dev")
 
 	if err := v.ReadInConfig(); err != nil {
-		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
+		var cfgNotFound viper.ConfigFileNotFoundError
+		if !errors.As(err, &cfgNotFound) && !os.IsNotExist(err) {
 			return nil, fmt.Errorf("read .env config: %w", err)
 		}
+		// .env file absent — fine on Railway where env vars are injected natively
 	}
 
 	origins := strings.Split(v.GetString("ALLOWED_ORIGINS"), ",")
