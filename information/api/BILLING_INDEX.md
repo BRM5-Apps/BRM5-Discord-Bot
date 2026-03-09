@@ -71,7 +71,7 @@ Security Review:         ✅ Passed (HMAC webhook verification, raw body reading
 ## 🎯 What Was Built
 
 ### 1. **Three-Tier Billing Model**
-- **Free**: $0/month → 50 members, 3 event types, 0 hubs, basic templates
+- **Free**: $0/month → 250 members, 3 event types, 0 hubs, basic templates
 - **Pro**: $9.99/month → 500 members, unlimited types, 1 hub, all templates  
 - **Enterprise**: $29.99/month → unlimited members, unlimited types, unlimited hubs, priority support
 
