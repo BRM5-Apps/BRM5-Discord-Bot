@@ -1,3 +1,4 @@
+-- Active: 1773042491640@@shinkansen.proxy.rlwy.net@37794@railway@public
 -- ============================================================
 -- Drop ALL tables in correct dependency order
 -- Safe to run repeatedly during testing

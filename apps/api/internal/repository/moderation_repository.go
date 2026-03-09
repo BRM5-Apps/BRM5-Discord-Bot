@@ -24,6 +24,30 @@ type ModerationRepository interface {
 	// Blacklist Config
 	GetBlacklistConfig(ctx context.Context, factionID uuid.UUID) (*models.PL5BlacklistConfig, error)
 	UpsertBlacklistConfig(ctx context.Context, config *models.PL5BlacklistConfig) (*models.PL5BlacklistConfig, error)
+
+	// Punishment Notifications
+	CreatePunishmentNotification(ctx context.Context, notification *models.PunishmentNotification) (*models.PunishmentNotification, error)
+	ListPunishmentNotifications(ctx context.Context, factionID uuid.UUID, status string, page, pageSize int) ([]models.PunishmentNotification, *Pagination, error)
+	GetPunishmentNotification(ctx context.Context, id uuid.UUID) (*models.PunishmentNotification, error)
+	UpdatePunishmentNotification(ctx context.Context, notification *models.PunishmentNotification) (*models.PunishmentNotification, error)
+
+	// Punishment Notification Config
+	GetPunishmentNotificationConfig(ctx context.Context, factionID uuid.UUID) (*models.PunishmentNotificationConfig, error)
+	UpsertPunishmentNotificationConfig(ctx context.Context, config *models.PunishmentNotificationConfig) (*models.PunishmentNotificationConfig, error)
+
+	// Auto Moderation Config
+	GetAutoModerationConfig(ctx context.Context, factionID uuid.UUID) (*models.AutoModerationConfig, error)
+	UpsertAutoModerationConfig(ctx context.Context, config *models.AutoModerationConfig) (*models.AutoModerationConfig, error)
+
+	// Cross Faction Checks
+	CreateCrossFactionCheck(ctx context.Context, check *models.CrossFactionCheck) (*models.CrossFactionCheck, error)
+	ListCrossFactionChecks(ctx context.Context, factionID uuid.UUID, page, pageSize int) ([]models.CrossFactionCheck, *Pagination, error)
+
+	// Punishment Appeals
+	CreatePunishmentAppeal(ctx context.Context, appeal *models.PunishmentAppeal) (*models.PunishmentAppeal, error)
+	GetPunishmentAppeal(ctx context.Context, id uuid.UUID) (*models.PunishmentAppeal, error)
+	ListPunishmentAppeals(ctx context.Context, factionID *uuid.UUID, status string, page, pageSize int) ([]models.PunishmentAppeal, *Pagination, error)
+	UpdatePunishmentAppeal(ctx context.Context, appeal *models.PunishmentAppeal) (*models.PunishmentAppeal, error)
 }
 
 type moderationRepository struct {
@@ -154,4 +178,168 @@ func (r *moderationRepository) UpsertBlacklistConfig(ctx context.Context, config
 		return nil, err
 	}
 	return config, nil
+}
+
+// --- Punishment Notification Methods ---
+
+func (r *moderationRepository) CreatePunishmentNotification(ctx context.Context, notification *models.PunishmentNotification) (*models.PunishmentNotification, error) {
+	if err := r.db.WithContext(ctx).Create(notification).Error; err != nil {
+		return nil, err
+	}
+	return notification, nil
+}
+
+func (r *moderationRepository) ListPunishmentNotifications(ctx context.Context, factionID uuid.UUID, status string, page, pageSize int) ([]models.PunishmentNotification, *Pagination, error) {
+	var notifications []models.PunishmentNotification
+	query := r.db.WithContext(ctx).Preload("Punishment").Preload("User").Preload("ReviewedBy").Where("faction_id = ?", factionID)
+	if status != "" {
+		query = query.Where("status = ?", status)
+	}
+
+	var total int64
+	if err := query.Model(&models.PunishmentNotification{}).Count(&total).Error; err != nil {
+		return nil, nil, err
+	}
+
+	if err := query.Scopes(Paginate(page, pageSize)).Order("created_at DESC").Find(&notifications).Error; err != nil {
+		return nil, nil, err
+	}
+
+	pagination := &Pagination{Page: page, PageSize: pageSize, Total: total, TotalPage: int((total + int64(pageSize) - 1) / int64(pageSize))}
+	return notifications, pagination, nil
+}
+
+func (r *moderationRepository) GetPunishmentNotification(ctx context.Context, id uuid.UUID) (*models.PunishmentNotification, error) {
+	var notification models.PunishmentNotification
+	if err := r.db.WithContext(ctx).Preload("Punishment").Preload("User").Preload("ReviewedBy").Where("id = ?", id).First(&notification).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &notification, nil
+}
+
+func (r *moderationRepository) UpdatePunishmentNotification(ctx context.Context, notification *models.PunishmentNotification) (*models.PunishmentNotification, error) {
+	if err := r.db.WithContext(ctx).Save(notification).Error; err != nil {
+		return nil, err
+	}
+	return notification, nil
+}
+
+// --- Punishment Notification Config Methods ---
+
+func (r *moderationRepository) GetPunishmentNotificationConfig(ctx context.Context, factionID uuid.UUID) (*models.PunishmentNotificationConfig, error) {
+	var config models.PunishmentNotificationConfig
+	if err := r.db.WithContext(ctx).Where("faction_id = ?", factionID).First(&config).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &config, nil
+}
+
+func (r *moderationRepository) UpsertPunishmentNotificationConfig(ctx context.Context, config *models.PunishmentNotificationConfig) (*models.PunishmentNotificationConfig, error) {
+	if err := r.db.WithContext(ctx).Save(config).Error; err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+// --- Auto Moderation Config Methods ---
+
+func (r *moderationRepository) GetAutoModerationConfig(ctx context.Context, factionID uuid.UUID) (*models.AutoModerationConfig, error) {
+	var config models.AutoModerationConfig
+	if err := r.db.WithContext(ctx).Where("faction_id = ?", factionID).First(&config).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &config, nil
+}
+
+func (r *moderationRepository) UpsertAutoModerationConfig(ctx context.Context, config *models.AutoModerationConfig) (*models.AutoModerationConfig, error) {
+	if err := r.db.WithContext(ctx).Save(config).Error; err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+// --- Cross Faction Check Methods ---
+
+func (r *moderationRepository) CreateCrossFactionCheck(ctx context.Context, check *models.CrossFactionCheck) (*models.CrossFactionCheck, error) {
+	if err := r.db.WithContext(ctx).Create(check).Error; err != nil {
+		return nil, err
+	}
+	return check, nil
+}
+
+func (r *moderationRepository) ListCrossFactionChecks(ctx context.Context, factionID uuid.UUID, page, pageSize int) ([]models.CrossFactionCheck, *Pagination, error) {
+	var checks []models.CrossFactionCheck
+	query := r.db.WithContext(ctx).Preload("User").Preload("CheckedBy").Where("faction_id = ?", factionID)
+
+	var total int64
+	if err := query.Model(&models.CrossFactionCheck{}).Count(&total).Error; err != nil {
+		return nil, nil, err
+	}
+
+	if err := query.Scopes(Paginate(page, pageSize)).Order("created_at DESC").Find(&checks).Error; err != nil {
+		return nil, nil, err
+	}
+
+	pagination := &Pagination{Page: page, PageSize: pageSize, Total: total, TotalPage: int((total + int64(pageSize) - 1) / int64(pageSize))}
+	return checks, pagination, nil
+}
+
+// --- Punishment Appeal Methods ---
+
+func (r *moderationRepository) CreatePunishmentAppeal(ctx context.Context, appeal *models.PunishmentAppeal) (*models.PunishmentAppeal, error) {
+	if err := r.db.WithContext(ctx).Create(appeal).Error; err != nil {
+		return nil, err
+	}
+	return appeal, nil
+}
+
+func (r *moderationRepository) GetPunishmentAppeal(ctx context.Context, id uuid.UUID) (*models.PunishmentAppeal, error) {
+	var appeal models.PunishmentAppeal
+	if err := r.db.WithContext(ctx).Preload("Punishment").Preload("User").Preload("ReviewedBy").Where("id = ?", id).First(&appeal).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &appeal, nil
+}
+
+func (r *moderationRepository) ListPunishmentAppeals(ctx context.Context, factionID *uuid.UUID, status string, page, pageSize int) ([]models.PunishmentAppeal, *Pagination, error) {
+	var appeals []models.PunishmentAppeal
+	query := r.db.WithContext(ctx).Preload("Punishment").Preload("User").Preload("ReviewedBy")
+
+	if factionID != nil {
+		query = query.Joins("JOIN punishments ON punishments.id = punishment_appeals.punishment_id").Where("punishments.faction_id = ?", factionID)
+	}
+	if status != "" {
+		query = query.Where("punishment_appeals.status = ?", status)
+	}
+
+	var total int64
+	if err := query.Model(&models.PunishmentAppeal{}).Count(&total).Error; err != nil {
+		return nil, nil, err
+	}
+
+	if err := query.Scopes(Paginate(page, pageSize)).Order("punishment_appeals.created_at DESC").Find(&appeals).Error; err != nil {
+		return nil, nil, err
+	}
+
+	pagination := &Pagination{Page: page, PageSize: pageSize, Total: total, TotalPage: int((total + int64(pageSize) - 1) / int64(pageSize))}
+	return appeals, pagination, nil
+}
+
+func (r *moderationRepository) UpdatePunishmentAppeal(ctx context.Context, appeal *models.PunishmentAppeal) (*models.PunishmentAppeal, error) {
+	if err := r.db.WithContext(ctx).Save(appeal).Error; err != nil {
+		return nil, err
+	}
+	return appeal, nil
 }

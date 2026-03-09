@@ -1,6 +1,6 @@
 -- ============================================================
 -- PL5 Database Schema for PostgreSQL
--- Generated from ERD definition (updated with split PL5 tables)
+-- Generated from ERD definition (updated with moderation system)
 -- ============================================================
 
 -- Enable UUID generation
@@ -161,14 +161,15 @@ COMMENT ON COLUMN "FactionUser"."joinedAt" IS 'When the user joined this faction
 CREATE TABLE "FactionHubUser"
 (
   id             uuid        NOT NULL DEFAULT gen_random_uuid(),
-  "factionHubId"   uuid        UNIQUE,
-  "userId"         uuid        UNIQUE,
+  "factionHubId"   uuid        NOT NULL,
+  "userId"         uuid        NOT NULL,
   "rankId"         uuid        DEFAULT NULL,
   "lastRankUpdate" TIMESTAMPTZ DEFAULT NULL,
   "modNotes"       TEXT        DEFAULT NULL,
   "rankNotes"      TEXT        DEFAULT NULL,
   "joinedAt"       TIMESTAMPTZ NOT NULL,
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  UNIQUE ("factionHubId", "userId")
 );
 
 COMMENT ON TABLE "FactionHubUser" IS 'Many-to-many join table between FactionHub and User';
@@ -186,9 +187,10 @@ COMMENT ON COLUMN "FactionHubUser"."joinedAt" IS 'When the user joined this hub'
 CREATE TABLE "FactionHubFaction"
 (
   id           uuid NOT NULL DEFAULT gen_random_uuid(),
-  "factionHubId" uuid UNIQUE,
-  "factionId"    uuid UNIQUE,
-  PRIMARY KEY (id)
+  "factionHubId" uuid NOT NULL,
+  "factionId"    uuid NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE ("factionHubId", "factionId")
 );
 
 COMMENT ON TABLE "FactionHubFaction" IS 'Many-to-many join table between FactionHub and Faction';
@@ -665,6 +667,8 @@ COMMENT ON TABLE "UserWarning" IS 'Users warned for their behaviour within PL5.'
 COMMENT ON COLUMN "UserWarning".status IS 'Major Warning, Minor Warning, Expired Warning, Appealed';
 
 -- -----------------------------------------------------------
+-- PUNISHMENT (updated with parentPunishmentId + source)
+-- -----------------------------------------------------------
 
 CREATE TABLE "Punishment"
 (
@@ -685,17 +689,157 @@ CREATE TABLE "Punishment"
   "factionWarningId"      uuid        DEFAULT NULL,
   "userBlacklistId"       uuid        DEFAULT NULL,
   "userWarningId"         uuid        DEFAULT NULL,
+  "parentPunishmentId"    uuid        DEFAULT NULL,
+  source                VARCHAR(20) NOT NULL DEFAULT 'manual',
   "createdAt"             TIMESTAMP   NOT NULL DEFAULT now(),
   "updatedAt"             TIMESTAMP   NOT NULL DEFAULT now(),
   PRIMARY KEY (id)
 );
 
-COMMENT ON TABLE "Punishment" IS 'Tracks punishments (warns, bans, kicks, blacklists) per user per faction/hub';
-COMMENT ON COLUMN "Punishment".type IS 'Type: warn, kick, ban, tempban, blacklist';
+COMMENT ON TABLE "Punishment" IS 'Tracks punishments per user per faction/hub. Types: ban, kick, warn, timeout, mute, eventlock, promotion_lock';
+COMMENT ON COLUMN "Punishment".type IS 'ban | kick | warn | timeout | mute | eventlock | promotion_lock';
+COMMENT ON COLUMN "Punishment".source IS 'manual | auto | pl5_sync | hub_notification';
+COMMENT ON COLUMN "Punishment"."parentPunishmentId" IS 'Links to the hub/faction punishment that triggered this one (via notification or auto-mod)';
 COMMENT ON COLUMN "Punishment"."factionBlacklistId" IS 'FK to FactionBlacklist if triggered by PL5 faction blacklist';
 COMMENT ON COLUMN "Punishment"."factionWarningId" IS 'FK to FactionWarning if triggered by PL5 faction warning';
 COMMENT ON COLUMN "Punishment"."userBlacklistId" IS 'FK to UserBlacklist if triggered by PL5 user blacklist';
 COMMENT ON COLUMN "Punishment"."userWarningId" IS 'FK to UserWarning if triggered by PL5 user warning';
+
+-- -----------------------------------------------------------
+-- PUNISHMENT NOTIFICATION (non-premium: hub -> faction alerts)
+-- -----------------------------------------------------------
+
+CREATE TABLE "PunishmentNotification"
+(
+  id                  uuid        NOT NULL DEFAULT gen_random_uuid(),
+  "punishmentId"        uuid        NOT NULL,
+  "factionId"           uuid        DEFAULT NULL,
+  "factionHubId"        uuid        DEFAULT NULL,
+  "userId"              uuid        NOT NULL,
+  status              VARCHAR(20) NOT NULL DEFAULT 'pending',
+  "actionPunishmentId"  uuid        DEFAULT NULL,
+  "reviewedBy"          uuid        DEFAULT NULL,
+  "reviewedAt"          TIMESTAMPTZ DEFAULT NULL,
+  "reviewNote"          TEXT        DEFAULT NULL,
+  "channelId"           BIGINT      DEFAULT NULL,
+  "messageId"           BIGINT      DEFAULT NULL,
+  "expiresAt"           TIMESTAMPTZ DEFAULT NULL,
+  "createdAt"           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  "updatedAt"           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id)
+);
+
+COMMENT ON TABLE "PunishmentNotification" IS 'Non-premium: when a faction hub punishes a user, each faction under that hub gets a notification row here. The faction can then review and optionally take their own action.';
+COMMENT ON COLUMN "PunishmentNotification".status IS 'pending | actioned | dismissed | expired';
+COMMENT ON COLUMN "PunishmentNotification"."actionPunishmentId" IS 'FK to Punishment if the faction took their own action';
+
+-- -----------------------------------------------------------
+
+CREATE TABLE "PunishmentNotificationConfig"
+(
+  id                    uuid        NOT NULL DEFAULT gen_random_uuid(),
+  "factionId"             uuid        DEFAULT NULL,
+  "factionHubId"          uuid        DEFAULT NULL,
+  "notifyOnBan"           BOOLEAN     NOT NULL DEFAULT true,
+  "notifyOnKick"          BOOLEAN     NOT NULL DEFAULT true,
+  "notifyOnWarn"          BOOLEAN     NOT NULL DEFAULT true,
+  "notifyOnTimeout"       BOOLEAN     NOT NULL DEFAULT false,
+  "notifyOnMute"          BOOLEAN     NOT NULL DEFAULT false,
+  "notifyOnEventlock"     BOOLEAN     NOT NULL DEFAULT false,
+  "notificationChannelId" BIGINT      DEFAULT NULL,
+  "autoExpireDays"        INT         NOT NULL DEFAULT 7,
+  "minReviewRankLevel"    INT         NOT NULL DEFAULT 0,
+  "createdAt"             TIMESTAMPTZ NOT NULL DEFAULT now(),
+  "updatedAt"             TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id)
+);
+
+COMMENT ON TABLE "PunishmentNotificationConfig" IS 'Per-faction/hub settings for how they receive hub punishment notifications';
+COMMENT ON COLUMN "PunishmentNotificationConfig"."autoExpireDays" IS 'Auto-expire unreviewed notifications after N days (0 = never)';
+COMMENT ON COLUMN "PunishmentNotificationConfig"."minReviewRankLevel" IS 'Minimum rank level required to review notifications';
+
+-- -----------------------------------------------------------
+-- AUTO MODERATION (premium: auto-ban/kick based on cross-faction records)
+-- -----------------------------------------------------------
+
+CREATE TABLE "AutoModerationConfig"
+(
+  id                  uuid        NOT NULL DEFAULT gen_random_uuid(),
+  "factionId"           uuid        DEFAULT NULL,
+  "factionHubId"        uuid        DEFAULT NULL,
+  "isEnabled"           BOOLEAN     NOT NULL DEFAULT false,
+  action              VARCHAR(10) NOT NULL DEFAULT 'notify',
+  "minBanCount"         INT         NOT NULL DEFAULT 1,
+  "minWarnCount"        INT         NOT NULL DEFAULT 3,
+  "minKickCount"        INT         NOT NULL DEFAULT 2,
+  "checkPl5Blacklist"   BOOLEAN     NOT NULL DEFAULT true,
+  "checkPl5Warning"     BOOLEAN     NOT NULL DEFAULT true,
+  "lookbackDays"        INT         NOT NULL DEFAULT 0,
+  "triggerOnJoin"       BOOLEAN     NOT NULL DEFAULT true,
+  "triggerOnCommand"    BOOLEAN     NOT NULL DEFAULT true,
+  "logChannelId"        BIGINT      DEFAULT NULL,
+  "reasonTemplate"      TEXT        DEFAULT 'Auto-moderated: user has {count} punishment(s) in other factions/hubs.',
+  "createdAt"           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  "updatedAt"           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id)
+);
+
+COMMENT ON TABLE "AutoModerationConfig" IS 'Premium only: per-faction/hub config for automatically banning/kicking users who have punishments in other factions or faction hubs.';
+COMMENT ON COLUMN "AutoModerationConfig".action IS 'ban | kick | notify';
+COMMENT ON COLUMN "AutoModerationConfig"."lookbackDays" IS 'Only check punishments from the last N days (0 = all time)';
+
+-- -----------------------------------------------------------
+-- CROSS-FACTION CHECK (premium: audit trail)
+-- -----------------------------------------------------------
+
+CREATE TABLE "CrossFactionCheck"
+(
+  id                    uuid        NOT NULL DEFAULT gen_random_uuid(),
+  "factionId"             uuid        DEFAULT NULL,
+  "factionHubId"          uuid        DEFAULT NULL,
+  "checkedBy"             uuid        DEFAULT NULL,
+  "userId"                uuid        NOT NULL,
+  trigger               VARCHAR(20) NOT NULL,
+  "externalBanCount"      INT         NOT NULL DEFAULT 0,
+  "externalKickCount"     INT         NOT NULL DEFAULT 0,
+  "externalWarnCount"     INT         NOT NULL DEFAULT 0,
+  "externalTimeoutCount"  INT         NOT NULL DEFAULT 0,
+  "pl5BlacklistFound"     BOOLEAN     NOT NULL DEFAULT false,
+  "pl5WarningFound"       BOOLEAN     NOT NULL DEFAULT false,
+  "actionTaken"           VARCHAR(20) DEFAULT NULL,
+  "resultPunishmentId"    uuid        DEFAULT NULL,
+  "createdAt"             TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id)
+);
+
+COMMENT ON TABLE "CrossFactionCheck" IS 'Premium only: audit log of every cross-faction punishment lookup. Tracks what was found and what action was taken.';
+COMMENT ON COLUMN "CrossFactionCheck".trigger IS 'user_join | manual_command | scheduled';
+COMMENT ON COLUMN "CrossFactionCheck"."actionTaken" IS 'ban | kick | notify | none';
+
+-- -----------------------------------------------------------
+-- PUNISHMENT APPEAL
+-- -----------------------------------------------------------
+
+CREATE TABLE "PunishmentAppeal"
+(
+  id              uuid        NOT NULL DEFAULT gen_random_uuid(),
+  "punishmentId"    uuid        NOT NULL,
+  "userId"          uuid        NOT NULL,
+  "appealText"      TEXT        NOT NULL,
+  status          VARCHAR(20) NOT NULL DEFAULT 'pending',
+  "reviewedBy"      uuid        DEFAULT NULL,
+  "reviewedAt"      TIMESTAMPTZ DEFAULT NULL,
+  "reviewNote"      TEXT        DEFAULT NULL,
+  "escalatedTo"     VARCHAR(20) DEFAULT NULL,
+  "messageId"       BIGINT      DEFAULT NULL,
+  "createdAt"       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  "updatedAt"       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id)
+);
+
+COMMENT ON TABLE "PunishmentAppeal" IS 'Appeal records for any punishment (faction, hub, or PL5-linked). Supports escalation up to hub or PL5 level.';
+COMMENT ON COLUMN "PunishmentAppeal".status IS 'pending | approved | denied | escalated';
+COMMENT ON COLUMN "PunishmentAppeal"."escalatedTo" IS 'faction_hub | pl5 (if escalated up the chain)';
 
 -- -----------------------------------------------------------
 
@@ -1388,6 +1532,87 @@ ALTER TABLE "Punishment"
   ADD CONSTRAINT "FK_UserWarning_TO_Punishment"
     FOREIGN KEY ("userWarningId") REFERENCES "UserWarning" (id);
 
+ALTER TABLE "Punishment"
+  ADD CONSTRAINT "FK_Punishment_TO_Punishment_parent"
+    FOREIGN KEY ("parentPunishmentId") REFERENCES "Punishment" (id);
+
+-- PunishmentNotification
+ALTER TABLE "PunishmentNotification"
+  ADD CONSTRAINT "FK_Punishment_TO_PunishmentNotification"
+    FOREIGN KEY ("punishmentId") REFERENCES "Punishment" (id);
+
+ALTER TABLE "PunishmentNotification"
+  ADD CONSTRAINT "FK_Faction_TO_PunishmentNotification"
+    FOREIGN KEY ("factionId") REFERENCES "Faction" (id);
+
+ALTER TABLE "PunishmentNotification"
+  ADD CONSTRAINT "FK_FactionHub_TO_PunishmentNotification"
+    FOREIGN KEY ("factionHubId") REFERENCES "FactionHub" (id);
+
+ALTER TABLE "PunishmentNotification"
+  ADD CONSTRAINT "FK_User_TO_PunishmentNotification"
+    FOREIGN KEY ("userId") REFERENCES "User" (id);
+
+ALTER TABLE "PunishmentNotification"
+  ADD CONSTRAINT "FK_Punishment_TO_PunishmentNotification_action"
+    FOREIGN KEY ("actionPunishmentId") REFERENCES "Punishment" (id);
+
+ALTER TABLE "PunishmentNotification"
+  ADD CONSTRAINT "FK_User_TO_PunishmentNotification_reviewer"
+    FOREIGN KEY ("reviewedBy") REFERENCES "User" (id);
+
+-- PunishmentNotificationConfig
+ALTER TABLE "PunishmentNotificationConfig"
+  ADD CONSTRAINT "FK_Faction_TO_PunishmentNotificationConfig"
+    FOREIGN KEY ("factionId") REFERENCES "Faction" (id);
+
+ALTER TABLE "PunishmentNotificationConfig"
+  ADD CONSTRAINT "FK_FactionHub_TO_PunishmentNotificationConfig"
+    FOREIGN KEY ("factionHubId") REFERENCES "FactionHub" (id);
+
+-- AutoModerationConfig
+ALTER TABLE "AutoModerationConfig"
+  ADD CONSTRAINT "FK_Faction_TO_AutoModerationConfig"
+    FOREIGN KEY ("factionId") REFERENCES "Faction" (id);
+
+ALTER TABLE "AutoModerationConfig"
+  ADD CONSTRAINT "FK_FactionHub_TO_AutoModerationConfig"
+    FOREIGN KEY ("factionHubId") REFERENCES "FactionHub" (id);
+
+-- CrossFactionCheck
+ALTER TABLE "CrossFactionCheck"
+  ADD CONSTRAINT "FK_Faction_TO_CrossFactionCheck"
+    FOREIGN KEY ("factionId") REFERENCES "Faction" (id);
+
+ALTER TABLE "CrossFactionCheck"
+  ADD CONSTRAINT "FK_FactionHub_TO_CrossFactionCheck"
+    FOREIGN KEY ("factionHubId") REFERENCES "FactionHub" (id);
+
+ALTER TABLE "CrossFactionCheck"
+  ADD CONSTRAINT "FK_User_TO_CrossFactionCheck_checker"
+    FOREIGN KEY ("checkedBy") REFERENCES "User" (id);
+
+ALTER TABLE "CrossFactionCheck"
+  ADD CONSTRAINT "FK_User_TO_CrossFactionCheck_target"
+    FOREIGN KEY ("userId") REFERENCES "User" (id);
+
+ALTER TABLE "CrossFactionCheck"
+  ADD CONSTRAINT "FK_Punishment_TO_CrossFactionCheck"
+    FOREIGN KEY ("resultPunishmentId") REFERENCES "Punishment" (id);
+
+-- PunishmentAppeal
+ALTER TABLE "PunishmentAppeal"
+  ADD CONSTRAINT "FK_Punishment_TO_PunishmentAppeal"
+    FOREIGN KEY ("punishmentId") REFERENCES "Punishment" (id);
+
+ALTER TABLE "PunishmentAppeal"
+  ADD CONSTRAINT "FK_User_TO_PunishmentAppeal"
+    FOREIGN KEY ("userId") REFERENCES "User" (id);
+
+ALTER TABLE "PunishmentAppeal"
+  ADD CONSTRAINT "FK_User_TO_PunishmentAppeal_reviewer"
+    FOREIGN KEY ("reviewedBy") REFERENCES "User" (id);
+
 -- UserPoints
 ALTER TABLE "UserPoints"
   ADD CONSTRAINT "FK_FactionUser_TO_UserPoints"
@@ -1469,3 +1694,18 @@ ALTER TABLE "GuildDailyStats"
 ALTER TABLE "FactionHubDailyStats"
   ADD CONSTRAINT "FK_FactionHub_TO_FactionHubDailyStats"
     FOREIGN KEY ("factionHubId") REFERENCES "FactionHub" (id);
+
+-- ============================================================
+-- INDEXES for new moderation tables
+-- ============================================================
+
+CREATE INDEX "idx_punishment_notification_faction" ON "PunishmentNotification" ("factionId", status);
+CREATE INDEX "idx_punishment_notification_hub" ON "PunishmentNotification" ("factionHubId", status);
+CREATE INDEX "idx_punishment_notification_user" ON "PunishmentNotification" ("userId");
+CREATE INDEX "idx_punishment_notification_punishment" ON "PunishmentNotification" ("punishmentId");
+CREATE INDEX "idx_cross_faction_check_faction" ON "CrossFactionCheck" ("factionId");
+CREATE INDEX "idx_cross_faction_check_hub" ON "CrossFactionCheck" ("factionHubId");
+CREATE INDEX "idx_cross_faction_check_user" ON "CrossFactionCheck" ("userId");
+CREATE INDEX "idx_punishment_appeal_punishment" ON "PunishmentAppeal" ("punishmentId");
+CREATE INDEX "idx_punishment_parent" ON "Punishment" ("parentPunishmentId");
+CREATE INDEX "idx_punishment_source" ON "Punishment" (source);

@@ -46,6 +46,11 @@ func AutoMigrate(db *gorm.DB) error {
 		&Punishment{},
 		&PL5Blacklist{},
 		&PL5BlacklistConfig{},
+		&PunishmentNotification{},
+		&PunishmentNotificationConfig{},
+		&AutoModerationConfig{},
+		&CrossFactionCheck{},
+		&PunishmentAppeal{},
 
 		// Points & Promotions
 		&UserPoints{},

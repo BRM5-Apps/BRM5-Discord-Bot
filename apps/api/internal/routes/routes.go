@@ -196,8 +196,26 @@ func RegisterRoutes(r *gin.Engine, h *Handlers, mw *Middleware) {
         if h.Moderation != nil {
             factions.POST("/:factionId/punishments", permission("moderation.issue"), h.Moderation.IssuePunishment)
             factions.POST("/:factionId/punishments/:punishmentId/revoke", permission("moderation.issue"), h.Moderation.RevokePunishment)
+            factions.POST("/:factionId/punishments/:punishmentId/appeal", h.Moderation.CreatePunishmentAppeal)
             factions.GET("/:factionId/blacklist-config", h.Moderation.GetBlacklistConfig)
             factions.PATCH("/:factionId/blacklist-config", permission("settings.manage"), h.Moderation.UpdateBlacklistConfig)
+
+            // Punishment notifications (hub -> faction alerts)
+            factions.GET("/:factionId/punishment-notifications", permission("moderation.issue"), h.Moderation.ListPunishmentNotifications)
+            factions.POST("/:factionId/punishment-notifications/:notificationId/review", permission("moderation.issue"), h.Moderation.ReviewPunishmentNotification)
+            factions.GET("/:factionId/punishment-notification-config", h.Moderation.GetPunishmentNotificationConfig)
+            factions.PATCH("/:factionId/punishment-notification-config", permission("settings.manage"), h.Moderation.UpdatePunishmentNotificationConfig)
+
+            // Auto moderation config (premium)
+            factions.GET("/:factionId/auto-moderation-config", permission("settings.manage"), h.Moderation.GetAutoModerationConfig)
+            factions.PATCH("/:factionId/auto-moderation-config", permission("settings.manage"), h.Moderation.UpdateAutoModerationConfig)
+
+            // Cross-faction check audit log (premium)
+            factions.GET("/:factionId/cross-faction-checks", permission("moderation.issue"), h.Moderation.ListCrossFactionChecks)
+
+            // Punishment appeals
+            factions.GET("/:factionId/punishment-appeals", permission("moderation.issue"), h.Moderation.ListPunishmentAppeals)
+            factions.POST("/:factionId/punishment-appeals/:appealId/review", permission("moderation.issue"), h.Moderation.ReviewPunishmentAppeal)
         }
 
         if h.Points != nil {
