@@ -33,6 +33,12 @@ type BotMemberLeaveResponse struct {
 	Left bool `json:"left"`
 }
 
+type BotFactionIndexUpsertResponse struct {
+	Upserted bool      `json:"upserted"`
+	Created  bool      `json:"created"`
+	FactionID uuid.UUID `json:"faction_id"`
+}
+
 // ===== FACTION CONFIG RESPONSE =====
 
 type BotFactionConfigResponse struct {

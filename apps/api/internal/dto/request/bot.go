@@ -64,6 +64,16 @@ type BotMemberLeaveRequest struct {
 	DiscordID string    `json:"discord_id" validate:"required"`
 }
 
+// ===== FACTION INDEX ENDPOINT =====
+
+type BotUpsertFactionIndexRequest struct {
+	GuildID     string  `json:"guildId" validate:"required"`
+	FactionName string  `json:"factionName" validate:"required"`
+	OwnerUserID *string `json:"ownerUserId"`
+	MemberCount int     `json:"memberCount"`
+	JoinedAt    string  `json:"joinedAt"`
+}
+
 // ===== BLACKLIST ENDPOINT =====
 
 type BotBlacklistCheckRequest struct {

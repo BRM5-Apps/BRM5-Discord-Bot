@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	dtoreq "github.com/faction-hub/api/internal/dto/request"
@@ -39,6 +40,7 @@ type UserRepository interface {
 
 type FactionRepository interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*models.Faction, error)
+	FindByGuildID(ctx context.Context, guildID string) (*models.Faction, error)
 }
 
 type TemplateRepository interface {
@@ -94,6 +96,7 @@ func (h *BotHandler) RegisterRoutes(group *gin.RouterGroup) {
 	group.POST("/members/leave", h.MemberLeave)
 
 	// Config endpoints
+	group.PUT("/factions/index", h.UpsertFactionIndex)
 	group.GET("/factions/:factionId/config", h.GetFactionConfig)
 
 	// Template endpoints
@@ -101,6 +104,100 @@ func (h *BotHandler) RegisterRoutes(group *gin.RouterGroup) {
 
 	// Blacklist endpoints
 	group.POST("/blacklist/check", h.CheckBlacklist)
+}
+
+// UpsertFactionIndex handles PUT /api/v1/bot/factions/index
+// @Summary Upsert faction by Discord guild id (bot reporting)
+// @Tags bot
+// @Accept json
+// @Produce json
+// @Param body body dtoreq.BotUpsertFactionIndexRequest true "Faction index upsert request"
+// @Success 200 {object} dtores.BotFactionIndexUpsertResponse
+// @Failure 400 {object} map[string]interface{} "Invalid request"
+// @Failure 500 {object} map[string]interface{} "Server error"
+// @Router /bot/factions/index [put]
+func (h *BotHandler) UpsertFactionIndex(c *gin.Context) {
+	var req dtoreq.BotUpsertFactionIndexRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiresponse.Error(c, http.StatusBadRequest, "BOT_BAD_REQUEST", "invalid request body")
+		return
+	}
+
+	ctx := c.Request.Context()
+	guildID := strings.TrimSpace(req.GuildID)
+	factionName := strings.TrimSpace(req.FactionName)
+	if guildID == "" || factionName == "" {
+		apiresponse.Error(c, http.StatusBadRequest, "BOT_BAD_REQUEST", "guildId and factionName are required")
+		return
+	}
+
+	existingFaction, err := h.factionRepo.FindByGuildID(ctx, guildID)
+	if err != nil {
+		writeServiceError(c, err, "BOT_FACTION_LOOKUP_FAILED", "failed to lookup faction by guild id")
+		return
+	}
+	if existingFaction != nil {
+		apiresponse.Success(c, http.StatusOK, dtores.BotFactionIndexUpsertResponse{
+			Upserted: true,
+			Created:  false,
+			FactionID: existingFaction.ID,
+		})
+		return
+	}
+
+	ownerDiscordID := ""
+	if req.OwnerUserID != nil {
+		ownerDiscordID = strings.TrimSpace(*req.OwnerUserID)
+	}
+	if ownerDiscordID == "" {
+		apiresponse.Error(c, http.StatusBadRequest, "BOT_OWNER_REQUIRED", "ownerUserId is required for new factions")
+		return
+	}
+
+	ownerUser, err := h.userRepo.FindByDiscordID(ctx, ownerDiscordID)
+	if err != nil {
+		writeServiceError(c, err, "BOT_USER_LOOKUP_FAILED", "failed to lookup owner user")
+		return
+	}
+	if ownerUser == nil {
+		ownerUser, err = h.userRepo.Create(ctx, &models.User{
+			ID:         uuid.New(),
+			DiscordID:  ownerDiscordID,
+			Username:   "discord-owner-" + ownerDiscordID,
+			GlobalRole: "user",
+		})
+		if err != nil {
+			writeServiceError(c, err, "BOT_OWNER_CREATE_FAILED", "failed to create owner user")
+			return
+		}
+	}
+
+	createdFaction, svcErr := h.factionService.CreateFaction(ctx, ownerUser.ID, factionName, guildID)
+	if svcErr != nil {
+		if appErr, ok := svcErr.(*service.AppError); ok && appErr.Code == "FACTION_GUILD_EXISTS" {
+			faction, findErr := h.factionRepo.FindByGuildID(ctx, guildID)
+			if findErr != nil {
+				writeServiceError(c, findErr, "BOT_FACTION_LOOKUP_FAILED", "failed to lookup faction by guild id")
+				return
+			}
+			if faction != nil {
+				apiresponse.Success(c, http.StatusOK, dtores.BotFactionIndexUpsertResponse{
+					Upserted: true,
+					Created:  false,
+					FactionID: faction.ID,
+				})
+				return
+			}
+		}
+		writeServiceError(c, svcErr, "BOT_FACTION_UPSERT_FAILED", "failed to upsert faction")
+		return
+	}
+
+	apiresponse.Success(c, http.StatusOK, dtores.BotFactionIndexUpsertResponse{
+		Upserted: true,
+		Created:  true,
+		FactionID: createdFaction.ID,
+	})
 }
 
 // LogEvent handles POST /api/v1/bot/events/:eventId/log
